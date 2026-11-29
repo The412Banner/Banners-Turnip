@@ -12,10 +12,12 @@ each one into a check on the chip, so A6xx and A7xx keep what the standard drive
      wrong results on an Adreno 830); this script checks that no device entry
      reports more than 32 KiB.
   2. gen8 "HACK: tu: enforce TU_DEBUG=nocb": only when the device is gen 8.
-  3. winnative 0001 mesh shaders: exposed on chip >= 8 instead of >= 7, and the
+  3. winnative 0001 mesh shaders: exposed on chip >= 8 instead of >= 7 (A7xx only with
+     the test opt-in TU_A7XX_MESH=1), and the
      task/mesh required-subgroup stage bits only where mesh shaders are exposed.
      patches/common/SOURCE: on A7xx they steered DX12 games onto slower paths.
   4. winnative 0002 half-wave subgroups: minSubgroupSize halved on chip >= 8 only
+     (A7xx only with the test opt-in TU_A7XX_WAVE32=1)
      (it also switched on for A7xx and A6xx gen4 through has_getfiberid).
   5. gen8 pipeline patch "FDM for A810,825,829,830": its A830 check was always true, so
      per-layer FDM and forced sample interpolation were off on every GPU; it now compares
@@ -84,7 +86,9 @@ edit(dev,
 edit(dev,
      "   return device->info->chip >= 7 &&\n"
      "          device->info->cs_shared_mem_size >= 32 * 1024;\n",
-     "   return device->info->chip >= 8 &&\n"
+     "   return (device->info->chip >= 8 ||\n"
+     "           (device->info->chip == 7 &&\n"
+     "            debug_get_bool_option(\"TU_A7XX_MESH\", false))) &&\n"
      "          device->info->cs_shared_mem_size >= 32 * 1024;\n",
      "mesh shaders (winnative 0001)")
 edit(dev,
@@ -101,7 +105,10 @@ edit(dev,
      "   return device->info->threadsize_base /\n"
      "          (device->info->props.has_getfiberid ? 2 : 1);\n",
      "   return device->info->threadsize_base /\n"
-     "          (device->info->chip >= 8 && device->info->props.has_getfiberid ? 2 : 1);\n",
+     "          ((device->info->chip >= 8 ||\n"
+     "            (device->info->chip == 7 &&\n"
+     "             debug_get_bool_option(\"TU_A7XX_WAVE32\", false))) &&\n"
+     "           device->info->props.has_getfiberid ? 2 : 1);\n",
      "half-wave subgroups (winnative 0002)")
 
 # 5. gen8 "tu/pipeline: ... FDM for A810,825,829,830": its A830 check is
