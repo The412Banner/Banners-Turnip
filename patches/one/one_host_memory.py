@@ -18,7 +18,8 @@ CPU side of imported memory is cached and the GPU must snoop it.
 
 Read-only (write-watched) pages: KGSL pins for writing and refuses them (EFAULT); their parts are
 made writable for the pin and get their protection back right after (checked on the FIT: the import
-holds after the pages go read-only again). PROT_NONE parts are never touched: the import fails.
+holds after the pages go read-only again). PROT_NONE (guard) parts too, since a failed import makes
+vkd3d-proton fall back to a separate heap silently; only gaps (unmapped) fail.
 
 Changes: tu_bo.host_ptr + tu_knl.bo_init_userptr (KGSL only), tu_bo_init_userptr, kgsl_bo_init_userptr,
 kgsl_bo_finish leaves a host pointer mapped, vkAllocateMemory takes VkImportMemoryHostPointerInfoEXT,
@@ -129,7 +130,9 @@ edit("tu_knl_kgsl.cc",
      " * memory for writing and refuses read-only pages (EFAULT). The read-only\n"
      " * parts are made writable for the pin and get their protection back right\n"
      " * after: the pinned pages stay the GPU's whatever the CPU protection is.\n"
-     " * Parts without read access (reserved, guard pages) are never touched.\n"
+     " * No-access parts (guard pages) are included: vkd3d-proton falls back to a\n"
+     " * separate heap when an import fails, which would silently break aliasing.\n"
+     " * Callers import committed memory (victory checks VirtualQuery first).\n"
      " */\n"
      "static int\n"
      "kgsl_import_useraddr_ro(int fd, struct kgsl_gpuobj_import *req,\n"
@@ -152,13 +155,13 @@ edit("tu_knl_kgsl.cc",
      "         continue;\n"
      "      if (lo >= end)\n"
      "         break;\n"
-     "      if (lo > covered || perms[0] != 'r' || n == ARRAY_SIZE(parts)) {\n"
+     "      if (lo > covered || n == ARRAY_SIZE(parts)) {\n"
      "         ok = false;\n"
      "         break;\n"
      "      }\n"
      "      uintptr_t from = MAX2((uintptr_t) lo, start), to = MIN2((uintptr_t) hi, end);\n"
      "      if (perms[1] != 'w')\n"
-     "         parts[n++] = (struct ro_part) { from, to, PROT_READ | (perms[2] == 'x' ? PROT_EXEC : 0) };\n"
+     "         parts[n++] = (struct ro_part) { from, to, (perms[0] == 'r' ? PROT_READ : 0) | (perms[2] == 'x' ? PROT_EXEC : 0) };\n"
      "      covered = to;\n"
      "   }\n"
      "   fclose(f);\n"
