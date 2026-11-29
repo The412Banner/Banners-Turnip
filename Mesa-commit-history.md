@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261129](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261129) | 2026-11-28 | [`afec8ff`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/afec8ff30389de8a236233b8b4401a1fd9a43a76) | ac/spm: interleave the GL2C muxsel instances on GFX11+ | Vulkan 1.4.368 |
 | [v27.0.0-20261128-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261128-r3) | 2026-11-28 | [`7f6d869`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/7f6d86918977233af5cdd51e77cbe263c9f37362) | anv: Add debug archives for internal kernels | Vulkan 1.4.368 |
 | [v27.0.0-20261128-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261128-r2) | 2026-11-28 | [`674c54f`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/674c54fd70e3c9b969075da767601254f826a447) | kk: Add sync workaround option for Doom 2016 | Vulkan 1.4.368 |
 | [v27.0.0-20261128](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261128) | 2026-11-28 | [`c2b0b18`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/c2b0b1805c947d69b1772777b50ab9a9614b09be) | nir: Replace TCS invocation ID with zero for single output vertex | Vulkan 1.4.368 |
