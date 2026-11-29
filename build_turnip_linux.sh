@@ -258,15 +258,21 @@ apply_recipe(){
 		|| die "freedreno_devices.py does not parse after the patch series"
 
 	if [ -n "$EXTRA_SCRIPT" ]; then
-		local scripts s before after
+		local scripts s before after out
 		IFS=':' read -ra scripts <<< "$EXTRA_SCRIPT"
 		for s in "${scripts[@]}"; do
 			[ -f "$repo/$s" ] || die "EXTRA_SCRIPT $s does not exist"
 			before="$(git diff | sha256sum)"
 			log "running $s"
-			python3 "$repo/$s" 2>&1 | sed 's/^/    /' || die "$s failed"
+			out="$(python3 "$repo/$s" 2>&1)" || { echo "$out" | sed 's/^/    /'; die "$s failed"; }
+			echo "$out" | sed 's/^/    /'
 			after="$(git diff | sha256sum)"
-			[ "$after" != "$before" ] || die "$s changed nothing"
+			# A script that finds its change already upstream says "nothing to do" (a825_entry.py
+			# since Mesa MR 46716); any other script that changes nothing fails the build.
+			if [ "$after" = "$before" ]; then
+				echo "$out" | grep -q 'nothing to do' || die "$s changed nothing"
+				log "$s: nothing to do"
+			fi
 		done
 		python3 -c "compile(open('src/freedreno/common/freedreno_devices.py').read(),'f','exec')" \
 			|| die "freedreno_devices.py does not parse after the scripts"
@@ -390,8 +396,14 @@ package(){
 }
 EOF
 
+	# The driver asks DroidDeck's compositor for display buffers (patches/display_buffers.py): DroidDeck
+	# reads this flag to offer compressed ones.
+	local display_buffers=0
+	grep -q 'droiddeck-display-buffers' src/freedreno/vulkan/tu_device.cc && display_buffers=1
+	log "display buffers: $display_buffers"
+
 	STAGE="$stage" M_NAME="$META_NAME" M_DESC="$desc" M_PKGVER="$PACKAGE_VERSION" M_DRV="$driver_version" \
-	M_GLIBC="$glibc_min" python3 - <<'PY'
+	M_GLIBC="$glibc_min" M_DISPLAY_BUFFERS="$display_buffers" python3 - <<'PY'
 import json, os
 meta = {
     "schemaVersion": 1,
@@ -409,6 +421,8 @@ meta = {
     # would hand a glibc object to the Android loader.
     "kind": "linux-vulkan-icd",
 }
+if os.environ.get("M_DISPLAY_BUFFERS") == "1":
+    meta["displayBuffers"] = True
 with open(os.path.join(os.environ["STAGE"], "meta.json"), "w") as f:
     json.dump(meta, f, indent=2)
     f.write("\n")

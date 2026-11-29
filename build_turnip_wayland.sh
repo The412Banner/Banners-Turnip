@@ -180,15 +180,21 @@ apply_recipe(){
 		|| die "freedreno_devices.py does not parse after the patch series"
 
 	if [ -n "$EXTRA_SCRIPT" ]; then
-		local scripts s before after
+		local scripts s before after out
 		IFS=':' read -ra scripts <<< "$EXTRA_SCRIPT"
 		for s in "${scripts[@]}"; do
 			[ -f "$repo/$s" ] || die "EXTRA_SCRIPT $s does not exist"
 			before="$(git diff | sha256sum)"
 			log "running $s"
-			python3 "$repo/$s" 2>&1 | sed 's/^/    /' || die "$s failed"
+			out="$(python3 "$repo/$s" 2>&1)" || { echo "$out" | sed 's/^/    /'; die "$s failed"; }
+			echo "$out" | sed 's/^/    /'
 			after="$(git diff | sha256sum)"
-			[ "$after" != "$before" ] || die "$s changed nothing"
+			# A script that finds its change already upstream says "nothing to do" (a825_entry.py
+			# since Mesa MR 46716); any other script that changes nothing fails the build.
+			if [ "$after" = "$before" ]; then
+				echo "$out" | grep -q 'nothing to do' || die "$s changed nothing"
+				log "$s: nothing to do"
+			fi
 		done
 		python3 -c "compile(open('src/freedreno/common/freedreno_devices.py').read(),'f','exec')" \
 			|| die "freedreno_devices.py does not parse after the scripts"
