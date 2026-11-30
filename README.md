@@ -135,8 +135,8 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | **Commit date** | 2026-11-29 |
 | **Commit title** | llvmpipe: align format cache, vertex buffer, and context to cache line size |
 | **Build date** | 20261130 |
-| **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 3 ZIPs · Linux runtime: 3 ZIPs |
-| **Release** | [v27.0.0-20261130](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261130) |
+| **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
+| **Release** | [v27.0.0-20261130-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261130-r2) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -146,10 +146,9 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
-| [v27.0.0-20261130](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261130) | 2026-11-30 | [`ea263ee`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/ea263eeb80f39b83dd6d8b91275f2dcd2ed54c2a) | llvmpipe: align format cache, vertex buffer, and context to cache line size | Vulkan 1.4.368 |
+| [v27.0.0-20261130-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261130-r2) | 2026-11-30 | [`ea263ee`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/ea263eeb80f39b83dd6d8b91275f2dcd2ed54c2a) | llvmpipe: align format cache, vertex buffer, and context to cache line size | Vulkan 1.4.368 |
 | [v27.0.0-20261129-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261129-r3) | 2026-11-29 | [`de38dab`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/de38dabcce224dfcdd5454e130580b038a799b03) | turnip/ci: Generalize the a702 shader clock flakes. | Vulkan 1.4.368 |
 | [v27.0.0-20261129-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261129-r2) | 2026-11-29 | [`6faf597`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/6faf5977d56fb4d7b859a6047590e30b2573f811) | nvk: Fix alignment for GetDeviceBufferMemoryRequirements() | Vulkan 1.4.368 |
-| [v27.0.0-20261129](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261129) | 2026-11-29 | [`afec8ff`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/afec8ff30389de8a236233b8b4401a1fd9a43a76) | ac/spm: interleave the GL2C muxsel instances on GFX11+ | Vulkan 1.4.368 |
 <!-- RECENT_BUILDS_END -->
 
 ---
