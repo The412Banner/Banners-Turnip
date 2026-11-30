@@ -21,6 +21,10 @@ made writable for the pin and get their protection back right after (checked on 
 holds after the pages go read-only again). PROT_NONE (guard) parts too, since a failed import makes
 vkd3d-proton fall back to a separate heap silently; only gaps (unmapped) fail.
 
+Also TU_CACHE_BUILD_ID=<hex>: the shader/pipeline cache key uses these build-id bytes instead of this
+library's (a test build with an unchanged compiler keeps another build's warm caches; a cold cache made
+GTA6/victory crash in vkCreateComputePipelines on every first run of a new build).
+
 Changes: tu_bo.host_ptr + tu_knl.bo_init_userptr (KGSL only), tu_bo_init_userptr, kgsl_bo_init_userptr,
 kgsl_bo_finish leaves a host pointer mapped, vkAllocateMemory takes VkImportMemoryHostPointerInfoEXT,
 vkGetMemoryHostPointerPropertiesEXT, minImportedHostPointerAlignment = page size.
@@ -212,7 +216,8 @@ edit("tu_knl_kgsl.cc",
      "\n"
      "   int ret = safe_ioctl(dev->physical_device->local_fd,\n"
      "                        IOCTL_KGSL_GPUOBJ_IMPORT, &req);\n"
-     "   if (ret && errno == EFAULT && !(flags & TU_BO_ALLOC_GPU_READ_ONLY))\n"
+     "   if (ret && (errno == EFAULT || errno == EINVAL) &&\n"
+     "       !(flags & TU_BO_ALLOC_GPU_READ_ONLY))\n"
      "      ret = kgsl_import_useraddr_ro(dev->physical_device->local_fd, &req,\n"
      "                                    (uintptr_t) host_ptr, size);\n"
      "   if (ret) {\n"
@@ -349,5 +354,27 @@ edit("tu_device.cc",
      "\n"
      "VKAPI_ATTR VkResult VKAPI_CALL\ntu_MapMemory2KHR(",
      "tu_GetMemoryHostPointerPropertiesEXT(")
+
+# --- TU_CACHE_BUILD_ID: test builds share another build's shader cache ---------------------------
+edit("tu_device.cc",
+     "#else\n   return disk_cache_get_function_identifier(reinterpret_cast<void *>(tu_device_get_build_id), ctx);\n#endif\n",
+     "#else\n"
+     "   /* TU_CACHE_BUILD_ID=<hex>: hash these bytes instead of this library's\n"
+     "    * build id, so a test build whose compiler is unchanged keeps another\n"
+     "    * build's shader and pipeline caches (same key).\n"
+     "    */\n"
+     "   const char *env_id = getenv(\"TU_CACHE_BUILD_ID\");\n"
+     "   if (env_id && *env_id && strlen(env_id) % 2 == 0) {\n"
+     "      unsigned size = strlen(env_id) / 2;\n"
+     "      auto data = static_cast<unsigned char *>(ralloc_size(NULL, size));\n"
+     "      mesa_hex_to_bytes(data, env_id, size);\n"
+     "      _mesa_blake3_update(ctx, data, size);\n"
+     "      ralloc_free(data);\n"
+     "      fprintf(stderr, \"TU_CACHE_BUILD_ID: cache key from build id %s\\n\", env_id);\n"
+     "      return true;\n"
+     "   }\n"
+     "   return disk_cache_get_function_identifier(reinterpret_cast<void *>(tu_device_get_build_id), ctx);\n"
+     "#endif\n",
+     "TU_CACHE_BUILD_ID")
 
 print("one_host_memory.py: done")
