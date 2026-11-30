@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261130-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261130-r4) | 2026-11-30 | [`85ce256`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/85ce2568c1ce8e58629696ea1e2ba9232ecbdb37) | gfxstream: clean up physical devices on enumerate failure | Vulkan 1.4.368 |
 | [v27.0.0-20261130-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261130-r3) | 2026-11-30 | [`944ddb8`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/944ddb88a181fdc2b9545e17356b00854f2f2518) | broadcom/ci: update flakes | Vulkan 1.4.368 |
 | [v27.0.0-20261130-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261130-r2) | 2026-11-29 | [`ea263ee`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/ea263eeb80f39b83dd6d8b91275f2dcd2ed54c2a) | llvmpipe: align format cache, vertex buffer, and context to cache line size | Vulkan 1.4.368 |
 | [v27.0.0-20261130](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261130) | 2026-11-29 | [`ea263ee`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/ea263eeb80f39b83dd6d8b91275f2dcd2ed54c2a) | llvmpipe: align format cache, vertex buffer, and context to cache line size | Vulkan 1.4.368 |

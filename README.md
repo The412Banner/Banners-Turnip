@@ -131,12 +131,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.368 |
-| **Commit** | [`944ddb8`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/944ddb88a181fdc2b9545e17356b00854f2f2518) |
+| **Commit** | [`85ce256`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/85ce2568c1ce8e58629696ea1e2ba9232ecbdb37) |
 | **Commit date** | 2026-11-30 |
-| **Commit title** | broadcom/ci: update flakes |
+| **Commit title** | gfxstream: clean up physical devices on enumerate failure |
 | **Build date** | 20261130 |
 | **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
-| **Release** | [v27.0.0-20261130-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261130-r3) |
+| **Release** | [v27.0.0-20261130-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261130-r4) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -146,9 +146,9 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261130-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261130-r4) | 2026-11-30 | [`85ce256`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/85ce2568c1ce8e58629696ea1e2ba9232ecbdb37) | gfxstream: clean up physical devices on enumerate failure | Vulkan 1.4.368 |
 | [v27.0.0-20261130-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261130-r3) | 2026-11-30 | [`944ddb8`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/944ddb88a181fdc2b9545e17356b00854f2f2518) | broadcom/ci: update flakes | Vulkan 1.4.368 |
 | [v27.0.0-20261130-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261130-r2) | 2026-11-30 | [`ea263ee`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/ea263eeb80f39b83dd6d8b91275f2dcd2ed54c2a) | llvmpipe: align format cache, vertex buffer, and context to cache line size | Vulkan 1.4.368 |
-| [v27.0.0-20261129-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261129-r3) | 2026-11-29 | [`de38dab`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/de38dabcce224dfcdd5454e130580b038a799b03) | turnip/ci: Generalize the a702 shader clock flakes. | Vulkan 1.4.368 |
 <!-- RECENT_BUILDS_END -->
 
 ---
