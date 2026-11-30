@@ -69,7 +69,7 @@ def main():
         return
     if (re.search(r"chip_id=0x(?:ffff)?44030000\b", text, re.IGNORECASE)
             or 'name="Adreno (TM) 825"' in text or 'name="FD825"' in text):
-        print("a825_entry.py: Mesa has its own A825 entry (MR 46716?) - ours not added, Mesa's is used")
+        print("a825_entry.py: Mesa has its own A825 entry (MR 46716) - ours not added, Mesa's is used (nothing to do)")
         return
     if text.count(ANCHOR) != 1:
         sys.exit("a825_entry.py: A829 entry (insertion point) not found once - update the anchor")
