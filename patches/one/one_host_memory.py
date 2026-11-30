@@ -355,6 +355,29 @@ edit("tu_device.cc",
      "VKAPI_ATTR VkResult VKAPI_CALL\ntu_MapMemory2KHR(",
      "tu_GetMemoryHostPointerPropertiesEXT(")
 
+# --- imported application memory is not driver memory: keep it out of the heap budget ----------
+edit("tu_device.cc",
+     "   struct tu_memory_heap *mem_heap = &dev->physical_device->heap;\n"
+     "   if (!vk_memory_budget_try_add(dev->physical_device->memory_budget, 0,\n",
+     "   struct tu_memory_heap *mem_heap = &dev->physical_device->heap;\n"
+     "   /* Application memory (VK_EXT_external_memory_host) is the application's\n"
+     "    * own pages: not counted, or a runtime that imports gigabytes of its own\n"
+     "    * memory runs every later allocation out of budget.\n"
+     "    */\n"
+     "   if (bo->host_ptr)\n"
+     "      return VK_SUCCESS;\n"
+     "   if (!vk_memory_budget_try_add(dev->physical_device->memory_budget, 0,\n",
+     "if (bo->host_ptr)\n      return VK_SUCCESS;")
+edit("tu_device.cc",
+     "   if (mem->bo) {\n"
+     "      vk_memory_budget_sub(device->physical_device->memory_budget, 0,\n"
+     "                           mem->bo->size);\n",
+     "   if (mem->bo) {\n"
+     "      if (!mem->bo->host_ptr)\n"
+     "         vk_memory_budget_sub(device->physical_device->memory_budget, 0,\n"
+     "                              mem->bo->size);\n",
+     "if (!mem->bo->host_ptr)\n         vk_memory_budget_sub")
+
 # --- TU_CACHE_BUILD_ID: test builds share another build's shader cache ---------------------------
 edit("tu_device.cc",
      "#else\n   return disk_cache_get_function_identifier(reinterpret_cast<void *>(tu_device_get_build_id), ctx);\n#endif\n",
