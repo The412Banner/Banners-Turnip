@@ -312,7 +312,12 @@ def main():
         "Adreno 840 (A829, A830 / A831, A840, X2).",
     ])
     details("<b>Standard</b>: Adreno 6xx / 7xx (8 Gen 3 and older)", [
-        "- Mesa `main` plus **Every driver** above. No GPU-specific patches, no mesh shaders, no wave32.",
+        "- Mesa `main` plus **Every driver** above. No mesh shaders, no wave32.",
+        "- **A6xx D32S8 depth speed** (" + link("patches/mr46926_d32s8_narrow.py") + ", Mesa "
+        "[MR 46926](https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46926) by Danylo Piliaiev, not merged "
+        "yet): Mesa's A630 / A650 hang workaround (late depth test for D32S8 when the shader can discard) now only "
+        "applies when the stencil test is on, as the MR author found by fuzzing. Other Turnip builds dropped the "
+        "workaround for its speed cost. Once Mesa has the MR the script does nothing.",
         "- Credit: the Mesa / Freedreno developers.",
     ])
     a8_lines = [
@@ -376,7 +381,7 @@ def main():
         "driver has it.",
         "- **Every GPU on Android:** IMapper5 gralloc backend and UBWC-compressed swapchain buffers (*Leb-Sun*, "
         + ddrv + ").",
-        "- **A6xx / A7xx:** as Standard plus the above.",
+        "- **A6xx / A7xx:** as Standard plus the above (incl. the A6xx D32S8 change, Mesa MR 46926).",
         "- **A710 / A720 / A722 / A725 / A730:** early preamble and scalar predicates off (*DroidDeck*, " + ddrv + ").",
         "- **A722:** " + vauzi + "'s registers (*Vauzi-17*) and GMEM off (GMEM gives CCU write page faults on the "
         "A722 in every Turnip build).",
