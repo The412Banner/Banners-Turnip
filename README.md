@@ -131,12 +131,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.368 |
-| **Commit** | [`3d0986d`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3d0986d139351539566a8320a0d0b661acbdfbb0) |
-| **Commit date** | 2026-12-02 |
-| **Commit title** | ethosu: Also skip microblock {2,1,16} for 8 bit REDUCE_SUM |
-| **Build date** | 20261202 |
+| **Commit** | [`88cac0c`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/88cac0c436c7fcf6f8b196808aeb525babf84a6b) |
+| **Commit date** | 2026-12-04 |
+| **Commit title** | d3d12: Keep valid_buffer_range in sync across copies, replaces, and TC maps |
+| **Build date** | 20261204 |
 | **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
-| **Release** | [v27.0.0-20261202](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261202) |
+| **Release** | [v27.0.0-20261204](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261204) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -146,8 +146,7 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
-| [v27.0.0-20261202](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261202) | 2026-12-02 | [`3d0986d`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3d0986d139351539566a8320a0d0b661acbdfbb0) | ethosu: Also skip microblock {2,1,16} for 8 bit REDUCE_SUM | Vulkan 1.4.368 |
-| [v27.0.0-20261201](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261201) | 2026-12-01 | [`0bcc50d`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/0bcc50d880bdf476a08c23e0cc2e33b185237264) | tu: Emit GPU-patched vis stream packets into IB2s | Vulkan 1.4.368 |
+| [v27.0.0-20261204](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261204) | 2026-12-04 | [`88cac0c`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/88cac0c436c7fcf6f8b196808aeb525babf84a6b) | d3d12: Keep valid_buffer_range in sync across copies, replaces, and TC maps | Vulkan 1.4.368 |
 <!-- RECENT_BUILDS_END -->
 
 ---

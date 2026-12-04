@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261204](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261204) | 2026-12-04 | [`88cac0c`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/88cac0c436c7fcf6f8b196808aeb525babf84a6b) | d3d12: Keep valid_buffer_range in sync across copies, replaces, and TC maps | Vulkan 1.4.368 |
 | [v27.0.0-20261202](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261202) | 2026-12-02 | [`3d0986d`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3d0986d139351539566a8320a0d0b661acbdfbb0) | ethosu: Also skip microblock {2,1,16} for 8 bit REDUCE_SUM | Vulkan 1.4.368 |
 | [v27.0.0-20261201](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261201) | 2026-12-01 | [`0bcc50d`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/0bcc50d880bdf476a08c23e0cc2e33b185237264) | tu: Emit GPU-patched vis stream packets into IB2s | Vulkan 1.4.368 |
 | [v27.0.0-20261130-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261130-r4) | 2026-11-30 | [`85ce256`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/85ce2568c1ce8e58629696ea1e2ba9232ecbdb37) | gfxstream: clean up physical devices on enumerate failure | Vulkan 1.4.368 |
