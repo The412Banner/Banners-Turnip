@@ -131,12 +131,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.368 |
-| **Commit** | [`88cac0c`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/88cac0c436c7fcf6f8b196808aeb525babf84a6b) |
+| **Commit** | [`3cab375`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3cab3758c7c12fccd7beaa23a1e1101f4f6efb82) |
 | **Commit date** | 2026-12-04 |
-| **Commit title** | d3d12: Keep valid_buffer_range in sync across copies, replaces, and TC maps |
+| **Commit title** | vulkan/runtime: Mark BVH build pipelines as internal |
 | **Build date** | 20261204 |
 | **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
-| **Release** | [v27.0.0-20261204](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261204) |
+| **Release** | [v27.0.0-20261204-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261204-r2) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -146,6 +146,7 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261204-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261204-r2) | 2026-12-04 | [`3cab375`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3cab3758c7c12fccd7beaa23a1e1101f4f6efb82) | vulkan/runtime: Mark BVH build pipelines as internal | Vulkan 1.4.368 |
 | [v27.0.0-20261204](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261204) | 2026-12-04 | [`88cac0c`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/88cac0c436c7fcf6f8b196808aeb525babf84a6b) | d3d12: Keep valid_buffer_range in sync across copies, replaces, and TC maps | Vulkan 1.4.368 |
 <!-- RECENT_BUILDS_END -->
 
