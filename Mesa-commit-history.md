@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261205-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261205-r4) | 2026-12-05 | [`aef7195`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/aef7195d4f0eb45087c1d3c2baa596595efe6d96) | nv50/ci: update nv96 results | Vulkan 1.4.368 |
 | [v27.0.0-20261205-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261205-r3) | 2026-12-05 | [`d2ae4da`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/d2ae4da1934822f2e486e1a69127f6d1c67f23c3) | nv50/ci: add results for nv96 | Vulkan 1.4.368 |
 | [v27.0.0-20261205-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261205-r2) | 2026-12-05 | [`a3951e6`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/a3951e61ed484b0f153ab630a44d321d274c1dbe) | jay: Get rid of the jay_emit_barrier helper | Vulkan 1.4.368 |
 | [v27.0.0-20261205](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261205) | 2026-12-04 | [`8d2f221`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/8d2f221fb675f26970e3b22b6d65bec5a3ef4e1d) | anv: dispatch DPAS shaders in Y order on Xe3+ | Vulkan 1.4.368 |
