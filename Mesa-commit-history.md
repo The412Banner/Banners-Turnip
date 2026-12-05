@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261205-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261205-r2) | 2026-12-05 | [`a3951e6`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/a3951e61ed484b0f153ab630a44d321d274c1dbe) | jay: Get rid of the jay_emit_barrier helper | Vulkan 1.4.368 |
 | [v27.0.0-20261205](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261205) | 2026-12-04 | [`8d2f221`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/8d2f221fb675f26970e3b22b6d65bec5a3ef4e1d) | anv: dispatch DPAS shaders in Y order on Xe3+ | Vulkan 1.4.368 |
 | [v27.0.0-20261204-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261204-r2) | 2026-12-04 | [`3cab375`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3cab3758c7c12fccd7beaa23a1e1101f4f6efb82) | vulkan/runtime: Mark BVH build pipelines as internal | Vulkan 1.4.368 |
 | [v27.0.0-20261204](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261204) | 2026-12-04 | [`88cac0c`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/88cac0c436c7fcf6f8b196808aeb525babf84a6b) | d3d12: Keep valid_buffer_range in sync across copies, replaces, and TC maps | Vulkan 1.4.368 |
