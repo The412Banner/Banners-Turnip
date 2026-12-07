@@ -135,6 +135,17 @@ replace(
     "A850 draw params are not driver params",
 )
 
+# The values live in VS input registers now, which are not set while the preamble runs:
+# keep their loads out of the preamble on the A850 (nir_opt_preamble moves them when
+# drawid_uniform is set, which is right only for the driver-param constant path).
+replace(
+    "src/freedreno/ir3/ir3_nir_opt_preamble.c",
+    "      .drawid_uniform = true,\n",
+    "      .drawid_uniform = !(ir3_a850_draw_param_sysvals &&\n"
+    "                          nir->info.stage == MESA_SHADER_VERTEX),\n",
+    "A850 draw params stay out of the preamble",
+)
+
 # Turnip: register IDs into 0xa00a for every VS (0xfcfcfcfc when unused).
 SH = "src/freedreno/vulkan/tu_shader.cc"
 replace(
