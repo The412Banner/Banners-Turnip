@@ -188,4 +188,154 @@ replace(
     "A850 VFD_CNTL_6 draw-param enable",
 )
 
+# Direct draws: the hardware fills the 0xa00a registers only for CP_DRAW_INDIRECT_MULTI, so
+# a direct draw whose VS reads base vertex / base instance goes through a one-draw indirect
+# packet with its arguments in command memory, as the Qualcomm driver does (its
+# shader_draw_parameters.base_vertex.draw uses CP_DRAW_INDIRECT_MULTI DRAW_COUNT 1 stride 16;
+# plain draws keep CP_DRAW_INDX_OFFSET). Multi-draws pass the draw number as draw_id_offset.
+CMD = "src/freedreno/vulkan/tu_cmd_buffer.cc"
+HELPER = (
+    "/* Adreno 850 (Banners-AIO): see a850_draw_param_sysvals.py. */\n"
+    "static bool\n"
+    "tu_a850_draw_as_indirect(struct tu_cmd_buffer *cmd)\n"
+    "{\n"
+    "   if (!ir3_a850_draw_param_sysvals)\n"
+    "      return false;\n"
+    "   const struct tu_shader *vs = cmd->state.shaders[MESA_SHADER_VERTEX];\n"
+    "   if (!vs || !vs->variant)\n"
+    "      return false;\n"
+    "   return ir3_find_sysval_regid(vs->variant, SYSTEM_VALUE_BASE_VERTEX) != regid(63, 0) ||\n"
+    "          ir3_find_sysval_regid(vs->variant, SYSTEM_VALUE_BASE_INSTANCE) != regid(63, 0);\n"
+    "}\n"
+    "\n"
+    "template <chip CHIP>\n"
+    "static void\n"
+    "tu_a850_draw_one_indirect(struct tu_cmd_buffer *cmd, struct tu_cs *cs, bool indexed,\n"
+    "                          const uint32_t *args, uint32_t draw_id)\n"
+    "{\n"
+    "   struct tu_cs_memory mem;\n"
+    "   tu_cs_set_writeable(&cmd->sub_cs, true);\n"
+    "   VkResult result = tu_cs_alloc(&cmd->sub_cs, 2, 4, &mem);\n"
+    "   tu_cs_set_writeable(&cmd->sub_cs, false);\n"
+    "   if (result != VK_SUCCESS) {\n"
+    "      vk_command_buffer_set_error(&cmd->vk, result);\n"
+    "      return;\n"
+    "   }\n"
+    "   memset(mem.map, 0, 8 * sizeof(uint32_t));\n"
+    "   memcpy(mem.map, args, (indexed ? 5 : 4) * sizeof(uint32_t));\n"
+    "\n"
+    "   tu6_emit_empty_vs_params<CHIP>(cmd);\n"
+    "   tu6_draw_common<CHIP>(cmd, cs, indexed, 0);\n"
+    "\n"
+    "   const uint32_t dst_off = vs_params_offset(cmd);\n"
+    "   if (dst_off)\n"
+    "      tu6_emit_vs_params(cmd, cs, 0, 0, 0, draw_id, true);\n"
+    "\n"
+    "   if (indexed) {\n"
+    "      tu_cs_emit_pkt7(cs, CP_DRAW_INDIRECT_MULTI, 9);\n"
+    "      tu_cs_emit(cs, tu_draw_initiator(cmd, DI_SRC_SEL_DMA));\n"
+    "      tu_cs_emit(cs, A6XX_CP_DRAW_INDIRECT_MULTI_1_OPCODE(INDIRECT_OP_INDEXED) |\n"
+    "                     A6XX_CP_DRAW_INDIRECT_MULTI_1_DST_OFF(dst_off));\n"
+    "      tu_cs_emit(cs, 1);\n"
+    "      tu_cs_emit_qw(cs, cmd->state.index_va);\n"
+    "      tu_cs_emit(cs, cmd->state.max_index_count);\n"
+    "      tu_cs_emit_qw(cs, mem.iova);\n"
+    "      tu_cs_emit(cs, 5 * sizeof(uint32_t));\n"
+    "   } else {\n"
+    "      tu_cs_emit_pkt7(cs, CP_DRAW_INDIRECT_MULTI, 6);\n"
+    "      tu_cs_emit(cs, tu_draw_initiator(cmd, DI_SRC_SEL_AUTO_INDEX));\n"
+    "      tu_cs_emit(cs, A6XX_CP_DRAW_INDIRECT_MULTI_1_OPCODE(INDIRECT_OP_NORMAL) |\n"
+    "                     A6XX_CP_DRAW_INDIRECT_MULTI_1_DST_OFF(dst_off));\n"
+    "      tu_cs_emit(cs, 1);\n"
+    "      tu_cs_emit_qw(cs, mem.iova);\n"
+    "      tu_cs_emit(cs, 4 * sizeof(uint32_t));\n"
+    "   }\n"
+    "}\n"
+    "\n"
+)
+replace(
+    CMD,
+    "template <chip CHIP>\nVKAPI_ATTR void VKAPI_CALL\ntu_CmdDraw(VkCommandBuffer commandBuffer,\n",
+    HELPER + "template <chip CHIP>\nVKAPI_ATTR void VKAPI_CALL\ntu_CmdDraw(VkCommandBuffer commandBuffer,\n",
+    "A850 direct draws as one-draw indirect (helpers)",
+)
+replace(
+    CMD,
+    "   tu6_emit_vs_params(cmd, NULL, 0, firstVertex, firstInstance);\n"
+    "\n"
+    "   tu6_draw_common<CHIP>(cmd, cs, false, vertexCount);\n",
+    "   if (CHIP == A8XX && tu_a850_draw_as_indirect(cmd)) {\n"
+    "      const uint32_t args[4] = { vertexCount, instanceCount, firstVertex, firstInstance };\n"
+    "      tu_a850_draw_one_indirect<CHIP>(cmd, cs, false, args, 0);\n"
+    "      trace_end_draw(&cmd->rp_trace, cs);\n"
+    "      return;\n"
+    "   }\n"
+    "\n"
+    "   tu6_emit_vs_params(cmd, NULL, 0, firstVertex, firstInstance);\n"
+    "\n"
+    "   tu6_draw_common<CHIP>(cmd, cs, false, vertexCount);\n",
+    "A850 vkCmdDraw as one-draw indirect",
+)
+replace(
+    CMD,
+    "   tu6_emit_vs_params(cmd, NULL, 0, vertexOffset, firstInstance);\n"
+    "\n"
+    "   tu6_draw_common<CHIP>(cmd, cs, true, indexCount);\n",
+    "   if (CHIP == A8XX && tu_a850_draw_as_indirect(cmd)) {\n"
+    "      const uint32_t args[5] = { indexCount, instanceCount, firstIndex,\n"
+    "                                 (uint32_t)vertexOffset, firstInstance };\n"
+    "      tu_a850_draw_one_indirect<CHIP>(cmd, cs, true, args, 0);\n"
+    "      trace_end_draw(&cmd->rp_trace, cs);\n"
+    "      return;\n"
+    "   }\n"
+    "\n"
+    "   tu6_emit_vs_params(cmd, NULL, 0, vertexOffset, firstInstance);\n"
+    "\n"
+    "   tu6_draw_common<CHIP>(cmd, cs, true, indexCount);\n",
+    "A850 vkCmdDrawIndexed as one-draw indirect",
+)
+replace(
+    CMD,
+    "   uint32_t i = 0;\n"
+    "   vk_foreach_multi_draw(draw, i, pVertexInfo, drawCount, stride) {\n"
+    "      tu6_emit_vs_params(cmd, NULL, i, draw->firstVertex, firstInstance);\n",
+    "   if (CHIP == A8XX && tu_a850_draw_as_indirect(cmd)) {\n"
+    "      uint32_t j = 0;\n"
+    "      vk_foreach_multi_draw(draw, j, pVertexInfo, drawCount, stride) {\n"
+    "         const uint32_t args[4] = { draw->vertexCount, instanceCount,\n"
+    "                                    draw->firstVertex, firstInstance };\n"
+    "         tu_a850_draw_one_indirect<CHIP>(cmd, cs, false, args, j);\n"
+    "      }\n"
+    "      trace_end_draw(&cmd->rp_trace, cs);\n"
+    "      return;\n"
+    "   }\n"
+    "\n"
+    "   uint32_t i = 0;\n"
+    "   vk_foreach_multi_draw(draw, i, pVertexInfo, drawCount, stride) {\n"
+    "      tu6_emit_vs_params(cmd, NULL, i, draw->firstVertex, firstInstance);\n",
+    "A850 vkCmdDrawMultiEXT as one-draw indirects",
+)
+replace(
+    CMD,
+    "   uint32_t i = 0;\n"
+    "   vk_foreach_multi_draw_indexed(draw, i, pIndexInfo, drawCount, stride) {\n"
+    "      int32_t vertexOffset = pVertexOffset ? *pVertexOffset : draw->vertexOffset;\n",
+    "   if (CHIP == A8XX && tu_a850_draw_as_indirect(cmd)) {\n"
+    "      uint32_t j = 0;\n"
+    "      vk_foreach_multi_draw_indexed(draw, j, pIndexInfo, drawCount, stride) {\n"
+    "         int32_t vo = pVertexOffset ? *pVertexOffset : draw->vertexOffset;\n"
+    "         const uint32_t args[5] = { draw->indexCount, instanceCount, draw->firstIndex,\n"
+    "                                    (uint32_t)vo, firstInstance };\n"
+    "         tu_a850_draw_one_indirect<CHIP>(cmd, cs, true, args, j);\n"
+    "      }\n"
+    "      trace_end_draw(&cmd->rp_trace, cs);\n"
+    "      return;\n"
+    "   }\n"
+    "\n"
+    "   uint32_t i = 0;\n"
+    "   vk_foreach_multi_draw_indexed(draw, i, pIndexInfo, drawCount, stride) {\n"
+    "      int32_t vertexOffset = pVertexOffset ? *pVertexOffset : draw->vertexOffset;\n",
+    "A850 vkCmdDrawMultiIndexedEXT as one-draw indirects",
+)
+
 print("a850_draw_param_sysvals.py: done")
