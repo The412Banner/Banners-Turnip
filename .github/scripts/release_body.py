@@ -223,7 +223,7 @@ def main():
 
     short = {
         "regular": ("**Standard**", "Adreno 6xx / 7xx (8 Gen 3 and older)"),
-        "a8xx": ("**A8xx** (experimental)", "Adreno 810 / 812 / 825 / 829 / 830 / 840 (8 Elite)"),
+        "a8xx": ("**A8xx** (experimental)", "Adreno 810 / 812 / 825 / 829 / 830 / 840 / 850 (8 Elite)"),
         "710-720-test": ("**A710 / A720 / A722** (experimental, untested on hardware)", "Adreno 710 / 720 / 722"),
         "8g2-oneui": ("**8 Gen 2 One UI**", "Adreno 740 (8 Gen 2) with UI flicker, e.g. Samsung One UI"),
         "aio": ("**Banners-AIO** (all SoC)", "Every Adreno: 6xx, 7xx, 710 / 720 / 722, 8xx"),
@@ -338,6 +338,12 @@ def main():
         "Added only while Mesa has no A825; once Mesa has its own ("
         "[MR 46716](https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46716), Artem Peshkov) the driver "
         "uses Mesa's.",
+        "patches/a850.py": ": the Adreno 850 (Banners-Turnip, as in Banners-AIO): own device entry (the 3-slice "
+        "A840 one with the register values the Qualcomm driver writes on the A850), draw index / base vertex / base "
+        "instance from vertex-shader input registers as the Qualcomm driver does (register 0xa00a, multi-draw "
+        "opcodes 0x9 / 0xa; fixes SV_InstanceID in DXVK / vkd3d-proton), no category-4 repeat (*misakayuuki*), "
+        "and the Droid-Deck/Drivers A850 shader fixes (*DeadmanDog*, Droid-Deck/Drivers#42; *maxjivi05*, "
+        "Droid-Deck/Drivers#49). Mesa has no A850 entry yet, so before this the A8xx driver did not know the A850.",
     }
     a8_lines += [f"- {link(x)}{a8_script_notes.get(x, '')}" for x in a8_scripts]
     a8_lines += [
