@@ -196,7 +196,16 @@ replace(
 # so the hardware numbers the draws (Qualcomm: draw_index.draw_indexed, DRAW_COUNT 3).
 CMD = "src/freedreno/vulkan/tu_cmd_buffer.cc"
 HELPER = (
-    "/* Adreno 850 (Banners-AIO): see a850_draw_param_sysvals.py. */\n"
+    "/* Adreno 850 (Banners-AIO): see a850_draw_param_sysvals.py. DST_OFF is always 0 on the\n"
+    " * A850 (its SQE does not fill the driver params; the Qualcomm driver never sets it).\n"
+    " */\n"
+    "template <chip CHIP>\n"
+    "static inline uint32_t\n"
+    "tu_a850_dst_off(uint32_t dst_off)\n"
+    "{\n"
+    "   return (CHIP == A8XX && ir3_a850_draw_param_sysvals) ? 0 : dst_off;\n"
+    "}\n"
+    "\n"
     "static bool\n"
     "tu_a850_draw_as_indirect(struct tu_cmd_buffer *cmd)\n"
     "{\n"
@@ -234,16 +243,22 @@ HELPER = (
     "                           uint64_t iova, uint32_t count)\n"
     "{\n"
     "   const uint32_t stride = (indexed ? 5 : 4) * sizeof(uint32_t);\n"
-    "   tu6_emit_empty_vs_params<CHIP>(cmd);\n"
-    "   tu6_draw_common<CHIP>(cmd, cs, indexed, 0);\n"
-    "\n"
-    "   const uint32_t dst_off = vs_params_offset(cmd);\n"
+    "   /* DST_OFF stays 0 (the A850 SQE does not fill the driver params; the Qualcomm\n"
+    "    * driver never sets it): draw_id_offset goes in with the direct-draw params.\n"
+    "    */\n"
+    "   const uint32_t dst_off = 0;\n"
     "   const uint32_t limit = MAX2((((1u << 20) - 1) * 4) / stride, 1u);\n"
     "   uint32_t remaining = count, draw_id_offset = 0;\n"
     "   do {\n"
     "      const uint32_t chunk = MIN2(remaining, limit);\n"
-    "      if (dst_off)\n"
-    "         tu6_emit_vs_params(cmd, cs, 0, 0, 0, draw_id_offset, true);\n"
+    "      tu6_emit_vs_params(cmd, NULL, 0, 0, 0, draw_id_offset);\n"
+    "      if (draw_id_offset == 0) {\n"
+    "         tu6_draw_common<CHIP>(cmd, cs, indexed, 0);\n"
+    "      } else if (cmd->state.dirty & TU_CMD_DIRTY_VS_PARAMS) {\n"
+    "         tu_cs_emit_pkt7(cs, CP_SET_DRAW_STATE, 3);\n"
+    "         tu_cs_emit_draw_state(cs, TU_DRAW_STATE_VS_PARAMS, cmd->state.vs_params);\n"
+    "         cmd->state.dirty &= ~TU_CMD_DIRTY_VS_PARAMS;\n"
+    "      }\n"
     "      if (indexed) {\n"
     "         tu_cs_emit_pkt7(cs, CP_DRAW_INDIRECT_MULTI, 9);\n"
     "         tu_cs_emit(cs, tu_draw_initiator(cmd, DI_SRC_SEL_DMA));\n"
@@ -368,5 +383,23 @@ replace(
     "      int32_t vertexOffset = pVertexOffset ? *pVertexOffset : draw->vertexOffset;\n",
     "A850 vkCmdDrawMultiIndexedEXT as one indirect",
 )
+
+# Every CP_DRAW_INDIRECT_MULTI: DST_OFF 0 on the A850 (the constant upload decisions keep
+# using dst_off; only the packet field changes).
+_t = Path(CMD).read_text()
+_n0 = _t.count("A6XX_CP_DRAW_INDIRECT_MULTI_1_DST_OFF(tu_a850_dst_off<CHIP>(")
+if _n0 == 0:
+    _a = _t.count("A6XX_CP_DRAW_INDIRECT_MULTI_1_DST_OFF(dst_off)")
+    _b = _t.count("A6XX_CP_DRAW_INDIRECT_MULTI_1_DST_OFF(vs_params_offset(cmd))")
+    if _a + _b < 5:
+        sys.exit(f"{CMD}: only {_a + _b} CP_DRAW_INDIRECT_MULTI DST_OFF sites, layout changed")
+    _t = _t.replace("A6XX_CP_DRAW_INDIRECT_MULTI_1_DST_OFF(dst_off)",
+                    "A6XX_CP_DRAW_INDIRECT_MULTI_1_DST_OFF(tu_a850_dst_off<CHIP>(dst_off))")
+    _t = _t.replace("A6XX_CP_DRAW_INDIRECT_MULTI_1_DST_OFF(vs_params_offset(cmd))",
+                    "A6XX_CP_DRAW_INDIRECT_MULTI_1_DST_OFF(tu_a850_dst_off<CHIP>(vs_params_offset(cmd)))")
+    Path(CMD).write_text(_t)
+    print(f"{CMD}: A850 DST_OFF 0 at {_a + _b} CP_DRAW_INDIRECT_MULTI sites")
+else:
+    print(f"{CMD}: A850 DST_OFF 0 already present")
 
 print("a850_draw_param_sysvals.py: done")
