@@ -388,9 +388,17 @@ def main():
         "- **A8xx:** whitebelyash's `turnip/gen8` stack and Max's WinNative 0001-0005 as in the A8xx driver (without "
         "the 64 KiB script, with " + link("patches/a8xx_no_double_threadsize.py") + "); LRZ controls reset after the end-of-pass flush (*Gustash*); buffer descriptors of 1 GiB "
         "and more keep their size (*airidosas252*, now also in Mesa); RB_RESOLVE_CR_CNTL and LRZ "
-        "color mask as the Qualcomm driver (*adapted from " + vauzi + "*); extra chip IDs for the A829, A845 and "
-        "A850, and no category-4 repeat on the A845 / A850 (*misakayuuki*); GMEM off on the A810 and A829; the "
+        "color mask as the Qualcomm driver (*adapted from " + vauzi + "*); extra chip IDs for the A829 and A845, "
+        "and no category-4 repeat on the A845 / A850 (*misakayuuki*); GMEM off on the A810 and A829; the "
         "shuffle broadcast of " + link("patches/a8xx-dd/SOURCE") + ".",
+        "- **A850:** own device entry (the 3-slice A840 one with PC_UNKNOWN_980B and the RB FDM offsets as the "
+        "Qualcomm driver writes them); draw index, base vertex and base instance from vertex-shader input "
+        "registers, as the Qualcomm driver does (register 0xa00a, multi-draw opcodes 0x9 / 0xa, found in a "
+        "DriverLab recording of the Qualcomm driver; " + link("patches/one/a850_draw_param_sysvals.py") + "): "
+        "fixes SV_InstanceID in DXVK / vkd3d-proton (light sprites drawn in the wrong places, Unreal Engine 5 "
+        "device lost) at no speed cost. From " + ddrv + ": 16-bit texture queries (*DeadmanDog*, #42), address "
+        "register and dp2acc/dp4acc delays, linear compute subgroup order, single-sample interpolateAtSample "
+        "(*maxjivi05*, #49).",
         "- Sources: " + link("patches/one/one_fixes.py") + " and " + link("patches/one/dd/SOURCE.md") + ". Its recipe "
         "was tested on an Adreno 830, 750 and 722 before it joined these builds.",
     ])
