@@ -388,9 +388,30 @@ def main():
         "- **A8xx:** whitebelyash's `turnip/gen8` stack and Max's WinNative 0001-0005 as in the A8xx driver (without "
         "the 64 KiB script, with " + link("patches/a8xx_no_double_threadsize.py") + "); LRZ controls reset after the end-of-pass flush (*Gustash*); buffer descriptors of 1 GiB "
         "and more keep their size (*airidosas252*, now also in Mesa); RB_RESOLVE_CR_CNTL and LRZ "
-        "color mask as the Qualcomm driver (*adapted from " + vauzi + "*); extra chip IDs for the A829, A845 and "
-        "A850, and no category-4 repeat on the A845 / A850 (*misakayuuki*); GMEM off on the A810 and A829; the "
+        "color mask as the Qualcomm driver (*adapted from " + vauzi + "*); extra chip IDs for the A829 and A845, "
+        "and no category-4 repeat on the A845 / A850 (*misakayuuki*); GMEM off on the A810 and A829; the "
         "shuffle broadcast of " + link("patches/a8xx-dd/SOURCE") + ".",
+        "- **A850 (new in this build, tested on a REDMAGIC 12 Pro):**",
+        "  - **Draw parameters as the Qualcomm driver** (" + link("patches/one/a850_draw_param_sysvals.py")
+        + ", Banners-Turnip): the A850 microcode does not write draw index, base vertex and base instance for "
+        "indirect draws, so SV_InstanceID in DXVK / vkd3d-proton came out wrong (Cyberpunk 2077 light sprites in "
+        "the wrong places, Unreal Engine 5 games such as Transience losing the GPU). Read from a DriverLab "
+        "recording of the Qualcomm driver and done the same way: the values come from vertex-shader input "
+        "registers (register 0xa00a with VFD_CNTL_6 bit 1, DST_OFF 0), direct draws that read them go out as "
+        "one-draw indirect packets, multi-draws use the Qualcomm multi-draw opcodes 0x9 / 0xa. Same speed as "
+        "before (Cyberpunk 2077 benchmark -1 %, within run-to-run noise).",
+        "  - **Own device entry:** the 3-slice A840 settings plus the register values the Qualcomm driver writes "
+        "on the A850 (PC_UNKNOWN_980B 0x00c00280, RB_BIN_FOVEAT_XY_FDM_OFFSET 0-5 = 0). Before, the A850 "
+        "used the A840 entry unchanged.",
+        "  - **From " + ddrv + "** (copied unchanged, with permission): texture size / level / LOD queries with a "
+        "16-bit destination (*DeadmanDog*, Droid-Deck/Drivers#42); six delay slots before address-register writes and after "
+        "dp2acc / dp4acc, linear compute order for shaders with subgroup operations, interpolateAtSample at "
+        "one sample (*maxjivi05*, Droid-Deck/Drivers#49). Its indirect-draw workaround is replaced by the first item.",
+        "  - **As before:** no category-4 repeat (*misakayuuki*).",
+        "  - **Vulkan CTS 1.4.7.1 on the phone:** shader_draw_parameters 48/48 (the previous build passed 8 of the "
+        "24 render-pass ones), draw groups "
+        "(indirect, basic, instanced, multi-draw, base vertex, draw parameters) 10,767 cases with 0 failures "
+        "and 0 GPU hangs.",
         "- Sources: " + link("patches/one/one_fixes.py") + " and " + link("patches/one/dd/SOURCE.md") + ". Its recipe "
         "was tested on an Adreno 830, 750 and 722 before it joined these builds.",
     ])

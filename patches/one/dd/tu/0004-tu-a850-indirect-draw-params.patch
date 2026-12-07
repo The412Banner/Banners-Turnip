@@ -1,0 +1,292 @@
+From: maxjivi05 <maxjividen@gmail.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH] tu: Feed indirect draw parameters from the buffer on A850
+
+With shader constants loaded from the preamble, an indirect draw relies
+on the SQE microcode to write the draw index, base vertex and base
+instance into the vertex shader constant named by DST_OFF. The A850
+microcode does not do that, so gl_BaseVertex, gl_BaseInstance and
+gl_DrawID read whatever constants were loaded last, and anything that
+derives SV_VertexID or SV_InstanceID from them draws with wrong data.
+
+On A850 only, copy the two base values of every draw out of the indirect
+buffer into a per-draw constant block on the GPU, invalidate the cache
+the constant load reads through, and issue one single-draw packet per
+draw with its own vertex shader parameter state. Count variants reuse
+the existing split path with one draw per packet. Calls with more than
+4096 draws keep the previous behaviour.
+---
+ src/freedreno/vulkan/tu_cmd_buffer.cc | 208 +++++++++
+ 1 file changed, 200 insertions(+), 8 deletions(-)
+
+--- a/src/freedreno/vulkan/tu_cmd_buffer.cc
++++ b/src/freedreno/vulkan/tu_cmd_buffer.cc
+@@ -9533,6 +9533,134 @@
+    cmd->state.renderpass_cache.pending_flush_bits &= ~TU_CMD_FLAG_WAIT_FOR_ME;
+ }
+ 
++#define TU_INDIRECT_VS_PARAMS_MAX_DRAWS 4096
++
++struct tu_indirect_vs_params {
++   uint64_t consts_iova;
++   uint64_t ubo_iova;
++   uint32_t offset;
++   int32_t ubo_idx;
++   uint32_t ubo_size_vec4;
++   uint32_t consts_vec4;
++};
++
++static bool
++tu_indirect_draw_feeds_vs_params(const struct tu_cmd_buffer *cmd,
++                                 uint32_t dst_off,
++                                 uint32_t draw_count)
++{
++   return dst_off && draw_count >= 1 &&
++          draw_count <= TU_INDIRECT_VS_PARAMS_MAX_DRAWS &&
++          cmd->device->physical_device->dev_id.chip_id ==
++             UINT64_C(0x44051431);
++}
++
++template <chip CHIP>
++static bool
++tu6_prepare_indirect_vs_params(struct tu_cmd_buffer *cmd,
++                               struct tu_cs *cs,
++                               uint64_t indirect_va,
++                               uint32_t stride,
++                               bool indexed,
++                               uint32_t draw_count,
++                               struct tu_indirect_vs_params *out)
++{
++   const bool sw_multiview = cmd->state.sw_multiview;
++   const uint32_t view_index = sw_multiview ? cmd->state.sw_view_index : 0;
++
++   out->offset = vs_params_offset(cmd);
++   out->ubo_idx = -1;
++   out->ubo_size_vec4 = 0;
++   out->ubo_iova = 0;
++   tu6_get_driver_params_ubo_info(cmd, &out->ubo_idx, &out->ubo_size_vec4);
++   const bool need_ubo = out->ubo_idx >= 0 && out->ubo_size_vec4 > 0;
++   out->consts_vec4 = need_ubo ? 1 : 2;
++
++   if (need_ubo) {
++      struct ir3_driver_params_vs params =
++         tu6_build_driver_params_vs(0, 0, 0, view_index, 0);
++      if (!tu6_allocate_driver_params_vs(cmd, &params, &out->ubo_iova))
++         return false;
++   }
++
++   tu_cs_set_writeable(&cmd->sub_cs, true);
++   struct tu_cs_memory mem;
++   VkResult result =
++      tu_cs_alloc(&cmd->sub_cs, draw_count * out->consts_vec4, 4, &mem);
++   tu_cs_set_writeable(&cmd->sub_cs, false);
++   if (result != VK_SUCCESS) {
++      vk_command_buffer_set_error(&cmd->vk, result);
++      return false;
++   }
++   out->consts_iova = mem.iova;
++
++   const uint32_t block = out->consts_vec4 * 4;
++   memset(mem.map, 0, (size_t)draw_count * block * sizeof(uint32_t));
++   for (uint32_t i = 0; i < draw_count; i++) {
++      mem.map[i * block + IR3_DP_VS(draw_id)] = i;
++      if (out->consts_vec4 > 1)
++         mem.map[i * block + IR3_DP_VS(view_index)] = view_index;
++   }
++
++   const uint32_t src_off = indexed ? 12 : 8;
++   for (uint32_t i = 0; i < draw_count; i++) {
++      const uint64_t src = indirect_va + (uint64_t)i * stride + src_off;
++      const uint64_t dst = mem.iova + (uint64_t)i * block * sizeof(uint32_t);
++
++      tu_cs_emit_pkt7(cs, CP_MEM_TO_MEM, 5);
++      tu_cs_emit(cs, 0);
++      tu_cs_emit_qw(cs, dst + IR3_DP_VS(vtxid_base) * sizeof(uint32_t));
++      tu_cs_emit_qw(cs, src);
++
++      tu_cs_emit_pkt7(cs, CP_MEM_TO_MEM, 5);
++      tu_cs_emit(cs, 0);
++      tu_cs_emit_qw(cs, dst + IR3_DP_VS(instid_base) * sizeof(uint32_t));
++      tu_cs_emit_qw(cs, src + sizeof(uint32_t));
++   }
++
++   tu_cs_emit_pkt7(cs, CP_WAIT_MEM_WRITES, 0);
++   tu_emit_event_write<CHIP>(cmd, cs, FD_CACHE_INVALIDATE);
++   tu_cs_emit_pkt7(cs, CP_WAIT_FOR_ME, 0);
++
++   return true;
++}
++
++static void
++tu6_emit_indirect_vs_params(struct tu_cmd_buffer *cmd,
++                            struct tu_cs *cs,
++                            const struct tu_indirect_vs_params *params,
++                            uint32_t draw)
++{
++   const bool need_ubo = params->ubo_iova != 0;
++   const uint64_t consts_iova =
++      params->consts_iova +
++      (uint64_t)draw * params->consts_vec4 * 4 * sizeof(uint32_t);
++
++   struct tu_cs sub;
++   VkResult result =
++      tu_cs_begin_sub_stream(&cmd->sub_cs, need_ubo ? 10 : 4, &sub);
++   if (result != VK_SUCCESS) {
++      vk_command_buffer_set_error(&cmd->vk, result);
++      return;
++   }
++
++   if (need_ubo)
++      tu6_emit_driver_params_ubo(&sub, params->ubo_iova, params->ubo_idx,
++                                 params->ubo_size_vec4);
++   tu6_emit_driver_params_consts(&sub, params->offset, params->consts_vec4,
++                                 consts_iova);
++
++   struct tu_cs_entry entry = tu_cs_end_sub_stream(&cmd->sub_cs, &sub);
++   cmd->state.vs_params =
++      (struct tu_draw_state) { entry.bo->iova + entry.offset, entry.size / 4 };
++   cmd->state.last_vs_params.indirect = true;
++   cmd->state.last_vs_params.empty = false;
++   cmd->state.dirty |= TU_CMD_DIRTY_VS_PARAMS;
++
++   tu_cs_emit_pkt7(cs, CP_SET_DRAW_STATE, 3);
++   tu_cs_emit_draw_state(cs, TU_DRAW_STATE_VS_PARAMS, cmd->state.vs_params);
++}
++
+ template <chip CHIP>
+ static uint32_t
+ tu_indirect_draw_max_count(uint32_t stride)
+@@ -9572,6 +9700,27 @@
+    uint32_t remaining = drawCount;
+    uint64_t indirect_va = vk_buffer_address(&buf->vk, offset);
+    uint32_t draw_id_offset = 0;
++
++   struct tu_indirect_vs_params vs_params;
++   if (tu_indirect_draw_feeds_vs_params(cmd, dst_off, drawCount) &&
++       tu6_prepare_indirect_vs_params<CHIP>(cmd, cs, indirect_va, stride, false,
++                                      drawCount, &vs_params)) {
++      for (uint32_t i = 0; i < drawCount; i++) {
++         tu6_emit_indirect_vs_params(cmd, cs, &vs_params, i);
++
++         tu_cs_emit_pkt7(cs, CP_DRAW_INDIRECT_MULTI, 6);
++         tu_cs_emit(cs, tu_draw_initiator(cmd, DI_SRC_SEL_AUTO_INDEX));
++         tu_cs_emit(cs, A6XX_CP_DRAW_INDIRECT_MULTI_1_OPCODE(INDIRECT_OP_NORMAL) |
++                        A6XX_CP_DRAW_INDIRECT_MULTI_1_DST_OFF(0));
++         tu_cs_emit(cs, 1);
++         tu_cs_emit_qw(cs, indirect_va + (uint64_t)i * stride);
++         tu_cs_emit(cs, stride);
++      }
++
++      trace_end_draw(&cmd->rp_trace, cs);
++      return;
++   }
++
+    do {
+       uint32_t chunk = MIN2(remaining, limit);
+ 
+@@ -9619,6 +9768,29 @@
+    uint32_t remaining = drawCount;
+    uint64_t indirect_va = vk_buffer_address(&buf->vk, offset);
+    uint32_t draw_id_offset = 0;
++
++   struct tu_indirect_vs_params vs_params;
++   if (tu_indirect_draw_feeds_vs_params(cmd, dst_off, drawCount) &&
++       tu6_prepare_indirect_vs_params<CHIP>(cmd, cs, indirect_va, stride, true,
++                                      drawCount, &vs_params)) {
++      for (uint32_t i = 0; i < drawCount; i++) {
++         tu6_emit_indirect_vs_params(cmd, cs, &vs_params, i);
++
++         tu_cs_emit_pkt7(cs, CP_DRAW_INDIRECT_MULTI, 9);
++         tu_cs_emit(cs, tu_draw_initiator(cmd, DI_SRC_SEL_DMA));
++         tu_cs_emit(cs, A6XX_CP_DRAW_INDIRECT_MULTI_1_OPCODE(INDIRECT_OP_INDEXED) |
++                        A6XX_CP_DRAW_INDIRECT_MULTI_1_DST_OFF(0));
++         tu_cs_emit(cs, 1);
++         tu_cs_emit_qw(cs, cmd->state.index_va);
++         tu_cs_emit(cs, cmd->state.max_index_count);
++         tu_cs_emit_qw(cs, indirect_va + (uint64_t)i * stride);
++         tu_cs_emit(cs, stride);
++      }
++
++      trace_end_draw(&cmd->rp_trace, cs);
++      return;
++   }
++
+    do {
+       uint32_t chunk = MIN2(remaining, limit);
+ 
+@@ -9669,7 +9841,8 @@
+                               uint32_t stride,
+                               uint32_t max_draw_count,
+                               uint32_t limit,
+-                              uint32_t dst_off)
++                              uint32_t dst_off,
++                              const struct tu_indirect_vs_params *vs_params)
+ {
+    assert(CHIP >= A8XX);
+ 
+@@ -9726,13 +9899,15 @@
+       const uint64_t slot_va = counts.iova + (uint64_t)i * sizeof(uint32_t);
+       const uint64_t indirect_slice_va = indirect_va + (uint64_t)i * limit * stride;
+ 
+-      if (dst_off)
++      if (vs_params)
++         tu6_emit_indirect_vs_params(cmd, cs, vs_params, i);
++      else if (dst_off)
+          tu6_emit_vs_params(cmd, cs, 0, 0, 0, i * limit, true);
+ 
+       tu_cs_emit_pkt7(cs, CP_DRAW_INDIRECT_MULTI, indexed ? 11 : 8);
+       tu_cs_emit(cs, draw_initiator);
+       tu_cs_emit(cs, A6XX_CP_DRAW_INDIRECT_MULTI_1_OPCODE(opcode) |
+-                     A6XX_CP_DRAW_INDIRECT_MULTI_1_DST_OFF(dst_off));
++                     A6XX_CP_DRAW_INDIRECT_MULTI_1_DST_OFF(vs_params ? 0 : dst_off));
+       tu_cs_emit(cs, limit);
+       if (indexed) {
+          tu_cs_emit_qw(cs, cmd->state.index_va);
+@@ -9775,12 +9950,21 @@
+    const uint64_t indirect_va = vk_buffer_address(&buf->vk, offset);
+    const uint64_t count_va = vk_buffer_address(&count_buf->vk, countBufferOffset);
+ 
+-   if (limit < drawCount) {
++   struct tu_indirect_vs_params vs_params;
++   if (tu_indirect_draw_feeds_vs_params(cmd, dst_off, drawCount) &&
++       tu6_prepare_indirect_vs_params<CHIP>(cmd, cs, indirect_va, stride, false,
++                                      drawCount, &vs_params)) {
++      tu6_emit_indirect_count_split<CHIP>(cmd, cs,
++                                    INDIRECT_OP_INDIRECT_COUNT,
++                                    tu_draw_initiator(cmd, DI_SRC_SEL_AUTO_INDEX),
++                                    indirect_va, count_va, stride, drawCount,
++                                    1, dst_off, &vs_params);
++   } else if (limit < drawCount) {
+       tu6_emit_indirect_count_split<CHIP>(cmd, cs,
+                                     INDIRECT_OP_INDIRECT_COUNT,
+                                     tu_draw_initiator(cmd, DI_SRC_SEL_AUTO_INDEX),
+                                     indirect_va, count_va, stride, drawCount,
+-                                    limit, dst_off);
++                                    limit, dst_off, NULL);
+    } else {
+       if (dst_off)
+          tu6_emit_vs_params(cmd, cs, 0, 0, 0, 0, true);
+@@ -9825,12 +10009,21 @@
+    const uint64_t indirect_va = vk_buffer_address(&buf->vk, offset);
+    const uint64_t count_va = vk_buffer_address(&count_buf->vk, countBufferOffset);
+ 
+-   if (limit < drawCount) {
++   struct tu_indirect_vs_params vs_params;
++   if (tu_indirect_draw_feeds_vs_params(cmd, dst_off, drawCount) &&
++       tu6_prepare_indirect_vs_params<CHIP>(cmd, cs, indirect_va, stride, true,
++                                      drawCount, &vs_params)) {
++      tu6_emit_indirect_count_split<CHIP>(cmd, cs,
++                                    INDIRECT_OP_INDIRECT_COUNT_INDEXED,
++                                    tu_draw_initiator(cmd, DI_SRC_SEL_DMA),
++                                    indirect_va, count_va, stride, drawCount,
++                                    1, dst_off, &vs_params);
++   } else if (limit < drawCount) {
+       tu6_emit_indirect_count_split<CHIP>(cmd, cs,
+                                     INDIRECT_OP_INDIRECT_COUNT_INDEXED,
+                                     tu_draw_initiator(cmd, DI_SRC_SEL_DMA),
+                                     indirect_va, count_va, stride, drawCount,
+-                                    limit, dst_off);
++                                    limit, dst_off, NULL);
+    } else {
+       if (dst_off)
+          tu6_emit_vs_params(cmd, cs, 0, 0, 0, 0, true);

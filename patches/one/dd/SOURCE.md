@@ -1,7 +1,8 @@
 # Fixes taken from DroidDeck's Turnip (DD-Turnip)
 
 Copied unchanged from [Droid-Deck/Drivers](https://github.com/Droid-Deck/Drivers) at
-`c437d891164c5e31a65219a5451005875fab74ac` (2026-11-02), same folder layout, so the scripts
+`c437d891164c5e31a65219a5451005875fab74ac` (2026-11-02; the six A850 files at
+`7f25d01c9ff4bf38e20e58768308a2e6d7267452`, 2026-12-06), same folder layout, so the scripts
 find `mesa_edit.py` and `aimapper/` the same way. Used with the authors' permission.
 `patches/one/one_fixes.py` applies them; that script also says which GPUs each one reaches.
 
@@ -19,6 +20,12 @@ find `mesa_edit.py` and `aimapper/` the same way. Used with the authors' permiss
 | scripts/a8xx_lrz_color_mask.py | GRAS_LRZ_COLOR_COMP_MASK from the MRT write masks | A8xx | adapted from Vauzi-17/710 |
 | scripts/apply_a8xx_cat4_rpt.py | no category-4 repeat (grayscale DXVK / Unity 2D) | A845, A850 | misakayuuki |
 | scripts/apply_a7xx_gen1_quirks.py | early preamble and scalar predicates off | A710, A720, A722, A725, A730 | DroidDeck |
+| tu/0004-tu-a850-indirect-draw-params.patch | indirect draws: base vertex / base instance / draw index read from the indirect buffer (the A850 firmware does not write them) | A850 | maxjivi05 (Droid-Deck/Drivers #49) |
+| scripts/apply_a850_tex_query_half.py | texture size / level / LOD queries with a 16-bit destination, as the Qualcomm driver | A850 | DeadmanDog (Droid-Deck/Drivers #42) |
+| scripts/apply_a850_mova_delay.py | 6-slot delay before address register writes | A850 | maxjivi05 (#49) |
+| scripts/apply_a850_dpacc_delay.py | 6-slot delay after dp2acc / dp4acc | A850 | maxjivi05 (#49) |
+| scripts/apply_a850_cs_linear_subgroups.py | linear work item order for compute shaders that use subgroup operations | A850 | maxjivi05 (#49) |
+| scripts/apply_a850_single_sample_interp.py | interpolateAtSample at one rasterization sample uses the pixel centre | A850 | maxjivi05 (#49) |
 
 Droid-Deck/Drivers is GPL-3.0 as a repository; `aimapper/u_gralloc_aimapper.c` carries
 `SPDX-License-Identifier: MIT`.
