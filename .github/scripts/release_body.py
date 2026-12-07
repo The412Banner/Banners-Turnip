@@ -32,7 +32,7 @@ DRIVERS = [
     },
     {
         "variant": "a8xx", "suffix": "-A8xx", "label": "A8xx", "kind": "Snapdragon 8 Elite",
-        "gpus": "Adreno 840 / 830 / 829 / 825 / 812 / 810: Snapdragon 8 Elite",
+        "gpus": "Adreno 850 / 840 / 830 / 829 / 825 / 812 / 810: Snapdragon 8 Elite series",
     },
     {
         "variant": "710-720-test", "suffix": "-710-720-Test", "label": "A710 / A720 / A722", "kind": "Experimental",
@@ -254,6 +254,10 @@ def main():
       "devices it causes that glitch. The same switch without changing driver: "
       "`FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1`.")
     w("")
+    w("**BCn emulation: turn it off.** These drivers read the BCn-compressed textures PC games use directly on the "
+      "GPU, so an app's *BCn emulation* setting only adds work. Turn it off in Winlator and other apps that have the "
+      "setting. Bannerlator already turns it off by itself on every Adreno.")
+    w("")
 
     a8 = legs[("a8xx", "android")]["report"] or legs[("a8xx", "wayland")]["report"] or {}
     a8_patch = a8.get("extra_patch") or "patches/a8xx_gen8.patch"
@@ -321,7 +325,7 @@ def main():
         "- Credit: the Mesa / Freedreno developers.",
     ])
     a8_lines = [
-        "- **For:** Adreno 810 / 812 / 825 / 829 / 830 / 840 (Snapdragon 8 Elite). Experimental.",
+        "- **For:** Adreno 810 / 812 / 825 / 829 / 830 / 840 / 850 (Snapdragon 8 Elite series). Experimental.",
         f"- {link(a8_patch)}: whitebelyash's `turnip/gen8` stack ([mesa-unified](https://github.com/whitebelyash/mesa-unified)): "
         "A8xx GPU entries, UBWC gralloc detection, the `disable_gmem` property, the Steam Deck spoof "
         "(`TU_DEBUG=deck_emu`), A810 / A812 fixes. Rebased 2026-11-20 onto Mesa's VPC cache groups (`d6007622`): "
