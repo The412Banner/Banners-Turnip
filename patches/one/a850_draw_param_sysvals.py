@@ -189,7 +189,7 @@ replace(
 )
 
 # Direct draws: the hardware fills the 0xa00a registers only for CP_DRAW_INDIRECT_MULTI, so
-# a direct draw whose VS reads base vertex / base instance goes through a one-draw indirect
+# a direct draw whose VS reads base vertex / base instance / draw index goes through a one-draw indirect
 # packet with its arguments in command memory, as the Qualcomm driver does (its
 # shader_draw_parameters.base_vertex.draw uses CP_DRAW_INDIRECT_MULTI DRAW_COUNT 1 stride 16;
 # plain draws keep CP_DRAW_INDX_OFFSET). Multi-draws pass the draw number as draw_id_offset.
@@ -205,7 +205,8 @@ HELPER = (
     "   if (!vs || !vs->variant)\n"
     "      return false;\n"
     "   return ir3_find_sysval_regid(vs->variant, SYSTEM_VALUE_BASE_VERTEX) != regid(63, 0) ||\n"
-    "          ir3_find_sysval_regid(vs->variant, SYSTEM_VALUE_BASE_INSTANCE) != regid(63, 0);\n"
+    "          ir3_find_sysval_regid(vs->variant, SYSTEM_VALUE_BASE_INSTANCE) != regid(63, 0) ||\n"
+    "          ir3_find_sysval_regid(vs->variant, SYSTEM_VALUE_DRAW_ID) != regid(63, 0);\n"
     "}\n"
     "\n"
     "template <chip CHIP>\n"
