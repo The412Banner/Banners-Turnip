@@ -15,7 +15,8 @@ A8xx only (code runs under CHIP >= A8XX, or edits A8xx entries):
   chip IDs A829 0x44030A00, A845 0x44041430; disable_gmem on A810 and A829.
 A850 only (chip ID 0x44051431): own device entry = the 3-slice A840 entry with the register values the
   Qualcomm driver writes on the A850 (add_a850_entry below); DD-Turnip A850 fixes
-  dd/tu/0004 (indirect draw parameters), dd/scripts/apply_a850_tex_query_half.py,
+  a850_draw_param_sysvals.py (indirect draw parameters via VS input registers, replaces
+  dd/tu/0004 which stays in the folder, not applied), dd/scripts/apply_a850_tex_query_half.py,
   apply_a850_mova_delay.py, apply_a850_dpacc_delay.py, apply_a850_cs_linear_subgroups.py,
   apply_a850_single_sample_interp.py.
 A7xx gen1 only (A710, A720, A722, A725, A730): dd/scripts/apply_a7xx_gen1_quirks.py
@@ -180,12 +181,20 @@ def main():
     devices_edits()
     # cat4 workaround keys on the A845 / A850 KGSL chip IDs added above.
     run_script("scripts/apply_a8xx_cat4_rpt.py")
-    # DD-Turnip A850 fixes (all keyed on chip ID 0x44051431 at run time).
-    run_patch("tu/0004-tu-a850-indirect-draw-params.patch")
+    # DD-Turnip A850 fixes (all keyed on chip ID 0x44051431 at run time). Not applied:
+    # dd/tu/0004 (indirect draw parameters copied per draw + cache invalidate per call,
+    # ~11 % slower in Cyberpunk); a850_draw_param_sysvals.py below fixes the same bug the
+    # way the Qualcomm driver does (VS input registers, register 0xa00a), at no cost.
     for rel in ("scripts/apply_a850_tex_query_half.py", "scripts/apply_a850_mova_delay.py",
                 "scripts/apply_a850_dpacc_delay.py", "scripts/apply_a850_cs_linear_subgroups.py",
                 "scripts/apply_a850_single_sample_interp.py"):
         run_script(rel)
+    r = subprocess.run([sys.executable, str(HERE / "a850_draw_param_sysvals.py")],
+                       capture_output=True, text=True)
+    for line in (r.stdout + r.stderr).strip().splitlines():
+        print(f"  a850_draw_param_sysvals.py: {line}")
+    if r.returncode:
+        die("a850_draw_param_sysvals.py failed")
     print("one_fixes.py: done")
 
 
