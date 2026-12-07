@@ -175,4 +175,17 @@ replace(
     "   const unsigned xs_size = 136; /* + A850 0xa00a */\n",
     "room for the A850 0xa00a write",
 )
+# VFD_CNTL_6 bit 1 enables the 0xa00a registers (Qualcomm: 0xfc02 exactly in the draws
+# that use them, 0xfc00 in all 1615 others; byte 1 = 0xfc). The VS state cannot reach this
+# FS-state register, so on the A850 it is always on; with 0xa00a = 0xfcfcfcfc (no VS reads)
+# the hardware has nothing to write.
+replace(
+    SH,
+    "   tu_cs_emit(cs, COND(fs && fs->reads_primid, A6XX_VFD_CNTL_6_PRIMID4PSEN));\n",
+    "   tu_cs_emit(cs, COND(fs && fs->reads_primid, A6XX_VFD_CNTL_6_PRIMID4PSEN) |\n"
+    "                  COND(CHIP == A8XX && ir3_a850_draw_param_sysvals,\n"
+    "                       (1u << 1) | (0xfcu << 8)));\n",
+    "A850 VFD_CNTL_6 draw-param enable",
+)
+
 print("a850_draw_param_sysvals.py: done")
