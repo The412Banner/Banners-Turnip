@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261207](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261207) | 2026-12-06 | [`5c23a0a`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/5c23a0adeddf2638eb8359271d6d881b8f695659) | panfrost/kraid: Use MKVEC.v2i16 for two half-register copies | Vulkan 1.4.368 |
 | [v27.0.0-20261206](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261206) | 2026-12-06 | [`5d89e5e`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/5d89e5e9aa2ff25723fe3db81667ffc978c7d65f) | radeonsi: don't read past the end of the disassembly when printing it | Vulkan 1.4.368 |
 | [v27.0.0-20261205-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261205-r4) | 2026-12-05 | [`aef7195`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/aef7195d4f0eb45087c1d3c2baa596595efe6d96) | nv50/ci: update nv96 results | Vulkan 1.4.368 |
 | [v27.0.0-20261205-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261205-r3) | 2026-12-05 | [`d2ae4da`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/d2ae4da1934822f2e486e1a69127f6d1c67f23c3) | nv50/ci: add results for nv96 | Vulkan 1.4.368 |

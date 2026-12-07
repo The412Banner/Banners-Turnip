@@ -131,12 +131,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.368 |
-| **Commit** | [`5d89e5e`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/5d89e5e9aa2ff25723fe3db81667ffc978c7d65f) |
+| **Commit** | [`5c23a0a`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/5c23a0adeddf2638eb8359271d6d881b8f695659) |
 | **Commit date** | 2026-12-06 |
-| **Commit title** | radeonsi: don't read past the end of the disassembly when printing it |
-| **Build date** | 20261206 |
+| **Commit title** | panfrost/kraid: Use MKVEC.v2i16 for two half-register copies |
+| **Build date** | 20261207 |
 | **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
-| **Release** | [v27.0.0-20261206](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261206) |
+| **Release** | [v27.0.0-20261207](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261207) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -146,8 +146,8 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261207](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261207) | 2026-12-07 | [`5c23a0a`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/5c23a0adeddf2638eb8359271d6d881b8f695659) | panfrost/kraid: Use MKVEC.v2i16 for two half-register copies | Vulkan 1.4.368 |
 | [v27.0.0-20261206](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261206) | 2026-12-06 | [`5d89e5e`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/5d89e5e9aa2ff25723fe3db81667ffc978c7d65f) | radeonsi: don't read past the end of the disassembly when printing it | Vulkan 1.4.368 |
-| [v27.0.0-20261205-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261205-r4) | 2026-12-05 | [`aef7195`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/aef7195d4f0eb45087c1d3c2baa596595efe6d96) | nv50/ci: update nv96 results | Vulkan 1.4.368 |
 <!-- RECENT_BUILDS_END -->
 
 ---
