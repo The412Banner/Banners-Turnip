@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Adreno 830 Cyberpunk 2077 GPU hang workaround (Mesa issue #17166). See patches/a830-indexed-split/SOURCE.
 
-Run from the Mesa tree, after the other A8xx patches. Does nothing once Mesa has its own
-has_indexed_draw_split_quirk. Exits 1 if any part does not land, so no driver ships half of it.
+Run from the Mesa tree, after the other A8xx patches. Does nothing once Mesa has its own version
+(any name from the fix, or a vkCmdDrawIndexed that already splits draws, for a renamed one).
+Exits 1 if any part does not land, so no driver ships half of it.
 """
 import os
 import subprocess
@@ -30,8 +31,18 @@ def write(path, text):
         f.write(text)
 
 
-if "has_indexed_draw_split_quirk" in read(DEV_INFO):
-    print(f"{TAG}: Mesa already has has_indexed_draw_split_quirk - nothing to do")
+# Mesa already has the fix, maybe renamed: any name from it, or a vkCmdDrawIndexed that already
+# waits for idle or sends more than one draw packet. Then the build goes on without this script.
+UPSTREAM_MARKERS = ("indexed_draw_split", "split_indexed", "indexed_draw_chunk", "draw_can_split")
+FIX_FILES = [DEV_INFO, CONF, "src/freedreno/common/freedreno_devices.py", "src/freedreno/vulkan/tu_cmd_buffer.cc",
+             "src/freedreno/vulkan/tu_device.cc", "src/freedreno/vulkan/tu_device.h", "src/freedreno/vulkan/tu_drirc_gen.py"]
+found = sorted({f"{p} ({m})" for p in FIX_FILES for m in UPSTREAM_MARKERS if m in read(p)})
+body = read("src/freedreno/vulkan/tu_cmd_buffer.cc").partition(
+    "\ntu_CmdDrawIndexed(VkCommandBuffer commandBuffer,")[2].partition("\n}\n")[0]
+if "CP_WAIT_FOR_IDLE" in body or body.count("CP_DRAW_INDX_OFFSET") > 1:
+    found.append("src/freedreno/vulkan/tu_cmd_buffer.cc (vkCmdDrawIndexed already splits draws)")
+if found:
+    print(f"{TAG}: Mesa already has an indexed-draw split (issue #17166) - nothing to do: " + ", ".join(found))
     sys.exit(0)
 
 # 1. The six files that match our tree exactly (offsets allowed, no fuzz).

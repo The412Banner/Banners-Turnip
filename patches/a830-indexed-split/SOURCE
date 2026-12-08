@@ -16,5 +16,6 @@ any A8xx GPU, TU_DIAGNOSTIC_INDEXED_CHUNK=<n> sets the chunk size.
 Applied by patches/a830_indexed_draw_split.py on the A8xx driver and Banners-AIO only. Six files go
 in with strict git apply; freedreno_dev_info.h and 00-turnip-defaults.conf get the same lines at fixed
 anchors, because our other patches already add lines at the exact spots the patch expects.
-Remove this folder and the script from the recipes once Mesa carries the fix (the script already
-does nothing when Mesa has has_indexed_draw_split_quirk).
+Remove this folder and the script from the recipes once Mesa carries the fix. Until then the script
+does nothing when Mesa has any name from the fix, or a vkCmdDrawIndexed that already splits draws
+(a renamed upstream version), so a merge upstream does not stop the build.
