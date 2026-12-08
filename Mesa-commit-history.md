@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261208](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261208) | 2026-12-08 | [`1b3cfd4`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/1b3cfd4035298bb141d8d14e4e45f34d1afb2ebd) | gallivm: raise LLVM version requirement for OrcJIT to 18 | Vulkan 1.4.370 |
 | [v27.0.0-20261207-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261207-r4) | 2026-12-07 | [`42ebaf8`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/42ebaf851fe811b893a620b32b3385f322e97ace) | freedreno/drm: avoid misaligned 64-bit store in emit_reloc_common() | Vulkan 1.4.370 |
 | [v27.0.0-20261207-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261207-r3) | 2026-12-07 | [`9106f58`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/9106f58ed66ef0c8b434a32b676c3feea88369f4) | freedreno: report YUV dmabuf formats as external-only | Vulkan 1.4.370 |
 | [v27.0.0-20261207-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261207-r2) | 2026-12-07 | [`343166c`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/343166c96e05dc5d771c005097f208fd76f3a79c) | Revert "ci: disable Collabora's farm due to maintenance" | Vulkan 1.4.370 |

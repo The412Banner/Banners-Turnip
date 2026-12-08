@@ -133,12 +133,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.370 |
-| **Commit** | [`42ebaf8`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/42ebaf851fe811b893a620b32b3385f322e97ace) |
-| **Commit date** | 2026-12-07 |
-| **Commit title** | freedreno/drm: avoid misaligned 64-bit store in emit_reloc_common() |
-| **Build date** | 20261207 |
+| **Commit** | [`1b3cfd4`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/1b3cfd4035298bb141d8d14e4e45f34d1afb2ebd) |
+| **Commit date** | 2026-12-08 |
+| **Commit title** | gallivm: raise LLVM version requirement for OrcJIT to 18 |
+| **Build date** | 20261208 |
 | **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
-| **Release** | [v27.0.0-20261207-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261207-r4) |
+| **Release** | [v27.0.0-20261208](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261208) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -148,11 +148,10 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261208](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261208) | 2026-12-08 | [`1b3cfd4`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/1b3cfd4035298bb141d8d14e4e45f34d1afb2ebd) | gallivm: raise LLVM version requirement for OrcJIT to 18 | Vulkan 1.4.370 |
 | [v27.0.0-20261207-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261207-r4) | 2026-12-07 | [`42ebaf8`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/42ebaf851fe811b893a620b32b3385f322e97ace) | freedreno/drm: avoid misaligned 64-bit store in emit_reloc_common() | Vulkan 1.4.370 |
 | [v27.0.0-20261207-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261207-r3) | 2026-12-07 | [`9106f58`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/9106f58ed66ef0c8b434a32b676c3feea88369f4) | freedreno: report YUV dmabuf formats as external-only | Vulkan 1.4.370 |
 | [v27.0.0-20261207-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261207-r2) | 2026-12-07 | [`343166c`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/343166c96e05dc5d771c005097f208fd76f3a79c) | Revert "ci: disable Collabora's farm due to maintenance" | Vulkan 1.4.370 |
-| [v27.0.0-20261207](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261207) | 2026-12-07 | [`5c23a0a`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/5c23a0adeddf2638eb8359271d6d881b8f695659) | panfrost/kraid: Use MKVEC.v2i16 for two half-register copies | Vulkan 1.4.368 |
-| [v27.0.0-20261206](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261206) | 2026-12-06 | [`5d89e5e`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/5d89e5e9aa2ff25723fe3db81667ffc978c7d65f) | radeonsi: don't read past the end of the disassembly when printing it | Vulkan 1.4.368 |
 <!-- RECENT_BUILDS_END -->
 
 ---
