@@ -182,6 +182,21 @@ def main():
     wayland_bad = [d for d in DRIVERS if not legs[(d["variant"], "wayland")]["ok"]]
     linux_bad = [d for d in DRIVERS if not legs[(d["variant"], "linux")]["ok"]]
 
+    # Plain opening first: link cards (Discord, GitHub) show the first ~250 characters of the rendered text,
+    # and a table there turns into one cell per line with blank lines between.
+    plain = {
+        "regular": "Standard for Adreno 6xx / 7xx",
+        "a8xx": "A8xx for the Snapdragon 8 Elite series",
+        "710-720-test": "A710 / A720 / A722",
+        "8g2-oneui": "8 Gen 2 One UI",
+        "aio": "Banners-AIO for every Adreno",
+    }
+    built = [plain[d["variant"]] for d in DRIVERS if legs[(d["variant"], "android")]["ok"]]
+    listed = ", ".join(built[:-1]) + " and " + built[-1] if len(built) > 1 else built[0]
+    w(f"Turnip, Mesa's open-source Vulkan driver for Adreno GPUs, built automatically from Mesa main "
+      f"(`{info['githash']}`, {info['commit_date']}). {len(built)} drivers, each for AdrenoTools / X11, "
+      f"Bannerlator Wayland and Linux: {listed}.")
+    w("")
     w("> ⚠️ **Automated build** from Mesa `main`: checked by CI, **not tested on a device.**")
     w("")
     for d in android_bad:
