@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261208-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261208-r3) | 2026-12-08 | [`2fef7cf`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/2fef7cf79188f5e0dae6b7f118e7c5c0cd0fcf57) | radv: advertise VK_EXT_shader_early_and_late_fragment_tests | Vulkan 1.4.370 |
 | [v27.0.0-20261208-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261208-r2) | 2026-12-08 | [`860402a`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/860402aaca821c8f5132a03769da4d25893e7a0f) | nir/shared_vars_to_subgroup: run to-lcssa outside of linearize_write_cfg | Vulkan 1.4.370 |
 | [v27.0.0-20261208](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261208) | 2026-12-08 | [`1b3cfd4`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/1b3cfd4035298bb141d8d14e4e45f34d1afb2ebd) | gallivm: raise LLVM version requirement for OrcJIT to 18 | Vulkan 1.4.370 |
 | [v27.0.0-20261207-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261207-r4) | 2026-12-07 | [`42ebaf8`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/42ebaf851fe811b893a620b32b3385f322e97ace) | freedreno/drm: avoid misaligned 64-bit store in emit_reloc_common() | Vulkan 1.4.370 |
