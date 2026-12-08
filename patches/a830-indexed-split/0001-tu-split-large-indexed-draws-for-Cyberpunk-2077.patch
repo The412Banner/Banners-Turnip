@@ -1,0 +1,207 @@
+From c5f5d6f055e1de648bbf0e2707d4d763ecc33703 Mon Sep 17 00:00:00 2001
+From: Artem Peshkov <slimstalker@gmail.com>
+Date: Mon, 7 Dec 2026 19:02:22 +0500
+Subject: [PATCH] tu: split large indexed draws for Cyberpunk 2077
+
+Split eligible direct indexed triangle-list draws into 6144-index
+chunks separated by CP_WAIT_FOR_IDLE to work around a GPU hang.
+Advance by the emitted index count so the final step cannot wrap.
+
+Generated-by: LLM
+---
+ src/freedreno/common/freedreno_dev_info.h    |  3 ++
+ src/freedreno/common/freedreno_devices.py    |  3 +-
+ src/freedreno/ir3/ir3_compiler_nir.c         |  3 +-
+ src/freedreno/vulkan/00-turnip-defaults.conf |  4 ++
+ src/freedreno/vulkan/tu_cmd_buffer.cc        | 48 ++++++++++++++++++++
+ src/freedreno/vulkan/tu_device.cc            | 18 ++++++++
+ src/freedreno/vulkan/tu_device.h             |  4 ++
+ src/freedreno/vulkan/tu_drirc_gen.py         |  3 ++
+ 8 files changed, 84 insertions(+), 2 deletions(-)
+
+diff --git a/src/freedreno/common/freedreno_dev_info.h b/src/freedreno/common/freedreno_dev_info.h
+index 83c6ca831c9b..92162743f454 100644
+--- a/src/freedreno/common/freedreno_dev_info.h
++++ b/src/freedreno/common/freedreno_dev_info.h
+@@ -576,6 +576,9 @@ struct fd_dev_info {
+ 
+       /* On a750+ SUBPASS_FENCE also implicitly does CCU_RESOLVE_CLEAN */
+       bool subpass_fence_cleans_resolve;
++
++      /* Long indexed triangle-list draws can hang Adreno 830. */
++      bool has_indexed_draw_split_quirk;
+    } props;
+ 
+ #define FD_QUIRK(info, name) (info)->quirks.name
+diff --git a/src/freedreno/common/freedreno_devices.py b/src/freedreno/common/freedreno_devices.py
+index be8ac9468043..e15f484ed02a 100644
+--- a/src/freedreno/common/freedreno_devices.py
++++ b/src/freedreno/common/freedreno_devices.py
+@@ -1579,7 +1579,8 @@ add_gpus([
+         GPUId(chip_id=0x44050100, name="Adreno (TM) 831"), # KGSL
+     ], A6xxGPUInfo(
+         CHIP.A8XX,
+-        [a7xx_base, a7xx_gen3, a8xx_base, a8xx_gen1, a8xx_vpc_cache_lg],
++        [a7xx_base, a7xx_gen3, a8xx_base, a8xx_gen1, a8xx_vpc_cache_lg,
++         GPUProps(has_indexed_draw_split_quirk = True)],
+         gmem_size = 12 * 1024 * 1024,
+         num_ccu = 6,
+         num_slices = 3,
+diff --git a/src/freedreno/ir3/ir3_compiler_nir.c b/src/freedreno/ir3/ir3_compiler_nir.c
+index c07f0f700cde..9d68350bee64 100644
+--- a/src/freedreno/ir3/ir3_compiler_nir.c
++++ b/src/freedreno/ir3/ir3_compiler_nir.c
+@@ -6338,10 +6338,11 @@ ir3_compile_shader_nir(struct ir3_compiler *compiler,
+       so->constlen = MAX2(so->constlen, 8);
+    }
+ 
++   so->has_no_side_effects = !ctx->s->info.writes_memory;
++
+    if (so->type == MESA_SHADER_FRAGMENT) {
+       so->empty = is_empty(ir) && so->outputs_count == 0 &&
+                   so->num_sampler_prefetch == 0;
+-      so->has_no_side_effects = !ctx->s->info.writes_memory;
+       so->has_no_ds_effects = !so->has_kill && !so->writes_pos &&
+                               !so->writes_smask && !so->writes_stencilref;
+    }
+diff --git a/src/freedreno/vulkan/00-turnip-defaults.conf b/src/freedreno/vulkan/00-turnip-defaults.conf
+index a5cd57dbe262..0558c84dc127 100644
+--- a/src/freedreno/vulkan/00-turnip-defaults.conf
++++ b/src/freedreno/vulkan/00-turnip-defaults.conf
+@@ -169,5 +169,9 @@
+         <application name="Sweet Surrender" application_name_match="Sweet Surrender VR.exe">
+             <option name="tu_autotune_algorithm" value="prefer_gmem" />
+         </application>
++        <application name="Cyberpunk 2077" application_name_match="^[Cc][Yy][Bb][Ee][Rr][Pp][Uu][Nn][Kk]2077[.][Ee][Xx][Ee]$">
++            <!-- Long indexed triangle lists can hang Adreno 830. -->
++            <option name="tu_split_indexed_draws" value="true" />
++        </application>
+     </device>
+ </driconf>
+diff --git a/src/freedreno/vulkan/tu_cmd_buffer.cc b/src/freedreno/vulkan/tu_cmd_buffer.cc
+index 45a981570393..422002ce5065 100644
+--- a/src/freedreno/vulkan/tu_cmd_buffer.cc
++++ b/src/freedreno/vulkan/tu_cmd_buffer.cc
+@@ -9404,6 +9404,36 @@ tu_CmdDrawMultiEXT(VkCommandBuffer commandBuffer,
+ }
+ TU_GENX(tu_CmdDrawMultiEXT);
+ 
++/* Splitting must preserve primitive assembly and shader side effects. */
++template <chip CHIP>
++static bool
++tu_indexed_draw_can_split(struct tu_cmd_buffer *cmd,
++                          uint32_t indexCount,
++                          uint32_t instanceCount)
++{
++   if (CHIP < A8XX || !cmd->device->split_indexed_draws ||
++       instanceCount != 1 || indexCount <= cmd->device->indexed_draw_chunk)
++      return false;
++
++   const struct vk_dynamic_graphics_state *ds = &cmd->vk.dynamic_graphics_state;
++   if (ds->ia.primitive_topology != VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST ||
++       ds->ia.primitive_restart_enable)
++      return false;
++
++   if (cmd->state.shaders[MESA_SHADER_TESS_CTRL]->variant ||
++       cmd->state.shaders[MESA_SHADER_GEOMETRY]->variant)
++      return false;
++
++   const struct ir3_shader_variant *vs =
++      cmd->state.shaders[MESA_SHADER_VERTEX]->variant;
++   if (!vs || !vs->has_no_side_effects || vs->stream_output.num_outputs)
++      return false;
++
++   const struct ir3_shader_variant *fs =
++      cmd->state.shaders[MESA_SHADER_FRAGMENT]->variant;
++   return !fs || !fs->reads_primid;
++}
++
+ template <chip CHIP>
+ VKAPI_ATTR void VKAPI_CALL
+ tu_CmdDrawIndexed(VkCommandBuffer commandBuffer,
+@@ -9420,6 +9450,24 @@ tu_CmdDrawIndexed(VkCommandBuffer commandBuffer,
+ 
+    tu6_draw_common<CHIP>(cmd, cs, true, indexCount);
+ 
++   if (tu_indexed_draw_can_split<CHIP>(cmd, indexCount, instanceCount)) {
++      const uint32_t chunk = cmd->device->indexed_draw_chunk;
++      for (uint32_t offset = 0; offset < indexCount;) {
++         const uint32_t count = MIN2(chunk, indexCount - offset);
++         tu_cs_emit_pkt7(cs, CP_DRAW_INDX_OFFSET, 7);
++         tu_cs_emit(cs, tu_draw_initiator(cmd, DI_SRC_SEL_DMA));
++         tu_cs_emit(cs, 1);
++         tu_cs_emit(cs, count);
++         tu_cs_emit(cs, firstIndex + offset);
++         tu_cs_emit_qw(cs, cmd->state.index_va);
++         tu_cs_emit(cs, cmd->state.max_index_count);
++         tu_cs_emit_pkt7(cs, CP_WAIT_FOR_IDLE, 0);
++         offset += count;
++      }
++      trace_end_draw(&cmd->rp_trace, cs);
++      return;
++   }
++
+    tu_cs_emit_pkt7(cs, CP_DRAW_INDX_OFFSET, 7);
+    tu_cs_emit(cs, tu_draw_initiator(cmd, DI_SRC_SEL_DMA));
+    tu_cs_emit(cs, instanceCount);
+diff --git a/src/freedreno/vulkan/tu_device.cc b/src/freedreno/vulkan/tu_device.cc
+index da5925c7cbc7..70c8669de089 100644
+--- a/src/freedreno/vulkan/tu_device.cc
++++ b/src/freedreno/vulkan/tu_device.cc
+@@ -2953,6 +2953,24 @@ tu_CreateDevice(VkPhysicalDevice physicalDevice,
+    device->physical_device = physical_device;
+    device->device_idx = device->physical_device->device_count++;
+ 
++   {
++      const bool split_default =
++         physical_device->info->props.has_indexed_draw_split_quirk &&
++         physical_device->instance->drirc.misc.split_indexed_draws;
++      device->split_indexed_draws =
++         physical_device->info->chip >= A8XX &&
++         debug_get_bool_option("TU_DIAGNOSTIC_SPLIT_INDEXED", split_default);
++      int64_t chunk = debug_get_num_option("TU_DIAGNOSTIC_INDEXED_CHUNK",
++                                           split_default ? 6144 : 1536);
++      chunk = CLAMP(chunk, 3, 49152);
++      device->indexed_draw_chunk = (uint32_t) (chunk / 3 * 3);
++      if (TU_DEBUG(STARTUP))
++         mesa_logi("Indexed draw split: %s, chunk=%u, application default=%s",
++                   device->split_indexed_draws ? "enabled" : "disabled",
++                   device->indexed_draw_chunk,
++                   split_default ? "enabled" : "disabled");
++   }
++
+    result = tu_drm_device_init(device);
+    if (result != VK_SUCCESS) {
+       vk_free(&device->vk.alloc, device);
+diff --git a/src/freedreno/vulkan/tu_device.h b/src/freedreno/vulkan/tu_device.h
+index 0ef3a06d6df7..1e3355f2521b 100644
+--- a/src/freedreno/vulkan/tu_device.h
++++ b/src/freedreno/vulkan/tu_device.h
+@@ -318,6 +318,10 @@ struct tu_device
+    uint32_t device_idx;
+    int fd;
+ 
++   /* Indexed-draw split for the Cyberpunk 2077 hang workaround. */
++   bool split_indexed_draws;
++   uint32_t indexed_draw_chunk;
++
+    struct ir3_compiler *compiler;
+ 
+    /* Backup in-memory cache to be used if the app doesn't provide one */
+diff --git a/src/freedreno/vulkan/tu_drirc_gen.py b/src/freedreno/vulkan/tu_drirc_gen.py
+index b46cc2f06fea..48abf940a1bc 100644
+--- a/src/freedreno/vulkan/tu_drirc_gen.py
++++ b/src/freedreno/vulkan/tu_drirc_gen.py
+@@ -126,6 +126,9 @@ def declare_options():
+         B("tu_disable_conservative_fdm_binning", False,
+           "Don't enable conservative rasterization during binning of a renderpass with FDM, for non-identity FDM tiles may result in tiny see-through gaps in the geometry in places with dense geometry. Improves performance up to 4% on A7XX.",
+           c_name="disable_conservative_fdm_binning"),
++        B("tu_split_indexed_draws", False,
++          "Split safe indexed draws on GPUs requiring the indexed-draw hang workaround",
++          c_name="split_indexed_draws"),
+     ]
+ 
+     features_options = []
+-- 
+GitLab
+
