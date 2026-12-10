@@ -1,0 +1,32 @@
+patches/dgc - CONTROL Resonant (D3D12 ExecuteIndirect) fixes for the A8xx and Banners-AIO drivers
+=================================================================================================
+
+Run from the Mesa tree, after the rest of the A8xx / AIO recipe, in this order:
+
+  dgc_mr46204.py    VK_EXT_device_generated_commands on A7XX+ (mr46204.patch)
+  kgsl_bind_retry.py  KGSL sparse bind retried in 256-range parts after ENOMEM
+  kgsl_ib_cache.py  A8XX command stream storage reuse (256 MiB cache of retired aliased IB storage)
+
+Who sees what
+- DGC and the IB storage cache are only on for the games in _dgc_common.GAMES (driconf option
+  tu_banners_dgc in 00-turnip-defaults.conf, matched by executable and by Vulkan application name),
+  or when the environment variable tu_banners_dgc=true is set. Other games do not get the extension.
+  Note: Mesa MR 46204 also restructures shared draw/dispatch state code (driver params, push
+  constants, inline UBOs, stencil/LRZ state) so DGC can reuse it; that code runs for every game.
+- The bind retry only runs after a sparse bind already failed with ENOMEM (before, the device was lost).
+
+Fail-safe
+- Each script is all or nothing. If Mesa moved and a script no longer fits, it leaves the tree
+  untouched, prints a GitHub "::warning::" and the driver builds without that fix.
+- Each script steps aside once Mesa has its own version (dgc_mr46204.py: tu_device_generated_commands.cc).
+
+Credits
+- Mesa MR 46204 "tu: Implement VK_EXT_device_generated_commands on A7XX+" - Danil
+  (https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46204), MIT. It continues Connor Abbott's
+  MR 31388. Rebased onto our trees by hand (see the dgc_mr46204.py docstring).
+- IB storage cache idea: Mesa issue 16460 by Hugo223 (A840, D3D12 under Winlator: IB alias plus a
+  bounded retired-storage cache took Assassin's Creed Mirage from ~16 faults per 90 s to 0). Our own code.
+- Found and tested on the AYN Odin 3 Portal (Adreno 830) with CONTROL Resonant in Bannerlator,
+  2026-12-10: world draws, 15 minutes without a GPU fault.
+
+Remove when Mesa has DGC on Turnip (MR 46204 merged) and fixes the A8xx CP faults upstream.
