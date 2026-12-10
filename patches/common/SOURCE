@@ -40,6 +40,11 @@ a8xx-winnative/0001-0006 (Max / MaxsTechReview, WinNative-Emu/Drivers linux/patc
     in tu_mesh_emit_program / the mesh FS draw state and one tu_cmd_buffer.h context line follow it.
   - 0002 wave32: a required subgroup size of 32 on A8XX's 64-wide waves (each half-wave is a
     subgroup), so vkd3d-proton accepts WaveSize(32) shaders.
+    2026-12-10: Mesa ae269c12 (MR 47215, Danylo Piliaiev, merged 2026-12-09) split max_waves into
+    max_waves (resident waves, now 32 on A840/A829/X2) and max_wg_waves (waves per workgroup, the
+    API limit). maxComputeWorkgroupSubgroups now scales max_wg_waves, which equals the old
+    max_waves on every chip, so the reported value is unchanged. Release v27.0.0-20261210 shipped
+    without A8xx/AIO because this hunk no longer applied.
   - 0003 cube-coord sanitize: a NaN/zero cube-map direction hangs A8XX; clamp NaN to 0 and turn the
     zero vector into +Z (quirk on a8xx_base only).
   - 0004 bindless invalidate: A8XX's SP_UPDATE_CNTL has no bindless bits; invalidate through
