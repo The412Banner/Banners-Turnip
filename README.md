@@ -133,12 +133,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.370 |
-| **Commit** | [`8eea9f6`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/8eea9f60f765369aa1b5ea8dcf620735604bb291) |
-| **Commit date** | 2026-12-09 |
-| **Commit title** | kraid: Enable has_uclz |
-| **Build date** | 20261209 |
-| **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
-| **Release** | [v27.0.0-20261209-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261209-r2) |
+| **Commit** | [`fe24cba`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/fe24cbaefe403aad62f8f4705612a68cbf68cc9a) |
+| **Commit date** | 2026-12-10 |
+| **Commit title** | v3d: use clear count to clear bitset |
+| **Build date** | 20261210 |
+| **Downloads** | X11 / AdrenoTools: 3 ZIPs · Bannerlator Wayland: 3 ZIPs · Linux runtime: 3 ZIPs |
+| **Release** | [v27.0.0-20261210](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261210) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -148,10 +148,8 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261210](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261210) | 2026-12-10 | [`fe24cba`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/fe24cbaefe403aad62f8f4705612a68cbf68cc9a) | v3d: use clear count to clear bitset | Vulkan 1.4.370 |
 | [v27.0.0-20261209-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261209-r2) | 2026-12-09 | [`8eea9f6`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/8eea9f60f765369aa1b5ea8dcf620735604bb291) | kraid: Enable has_uclz | Vulkan 1.4.370 |
-| [v27.0.0-20261209](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261209) | 2026-12-09 | [`5ab55e4`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/5ab55e4887d942e96bce44dace50683b2968b94f) | nir/opt_if: Fuse then/else with successor if the other half jumps | Vulkan 1.4.370 |
-| [v27.0.0-20261208-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261208-r3) | 2026-12-08 | [`2fef7cf`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/2fef7cf79188f5e0dae6b7f118e7c5c0cd0fcf57) | radv: advertise VK_EXT_shader_early_and_late_fragment_tests | Vulkan 1.4.370 |
-| [v27.0.0-20261208-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261208-r2) | 2026-12-08 | [`860402a`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/860402aaca821c8f5132a03769da4d25893e7a0f) | nir/shared_vars_to_subgroup: run to-lcssa outside of linearize_write_cfg | Vulkan 1.4.370 |
 <!-- RECENT_BUILDS_END -->
 
 ---
