@@ -148,9 +148,10 @@ diff --git a/src/freedreno/vulkan/tu_device.cc b/src/freedreno/vulkan/tu_device.
 index da5925c7cbc7..70c8669de089 100644
 --- a/src/freedreno/vulkan/tu_device.cc
 +++ b/src/freedreno/vulkan/tu_device.cc
-@@ -2953,6 +2953,24 @@ tu_CreateDevice(VkPhysicalDevice physicalDevice,
+@@ -2953,7 +2953,25 @@ tu_CreateDevice(VkPhysicalDevice physicalDevice,
     device->physical_device = physical_device;
     device->device_idx = device->physical_device->device_count++;
+    device->vm_bind_fence_fd = -1;
  
 +   {
 +      const bool split_default =

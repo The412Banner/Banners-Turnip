@@ -19,3 +19,8 @@ anchors, because our other patches already add lines at the exact spots the patc
 Remove this folder and the script from the recipes once Mesa carries the fix. Until then the script
 does nothing when Mesa has any name from the fix, or a vkCmdDrawIndexed that already splits draws
 (a renamed upstream version), so a merge upstream does not stop the build.
+
+2026-12-10: Mesa c3e169fe (Birk Skyum, "tu: don't close vm_bind_fence_fd before finishing
+remaining BOs") moved `device->vm_bind_fence_fd = -1;` into the tu_CreateDevice context of the
+tu_device.cc hunk, so strict git apply failed. Only that context line was added; the patch's own
+lines are unchanged. The patch now needs a Mesa with that commit (2026-12-09 or newer).
