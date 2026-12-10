@@ -47,6 +47,10 @@ a8xx-winnative/0001-0006 (Max / MaxsTechReview, WinNative-Emu/Drivers linux/patc
     without A8xx/AIO because this hunk no longer applied.
   - 0003 cube-coord sanitize: a NaN/zero cube-map direction hangs A8XX; clamp NaN to 0 and turn the
     zero vector into +Z (quirk on a8xx_base only).
+    2026-12-10: Mesa 4a8bf17d (MR 47215, has_fs_wave_pair_mode) appended a props field, so the
+    freedreno_dev_info.h hunk applied with fuzz 3 inside a comment further up and the A8xx/AIO
+    legs failed to compile (dry run 48576210621). Hunk rebased onto the new last field;
+    apply_common.sh now asserts cube_coord_hang_quirk closes the props struct.
   - 0004 bindless invalidate: A8XX's SP_UPDATE_CNTL has no bindless bits; invalidate through
     SP_GFX/CS_BINDLESS_INVALIDATE. Older chips unchanged.
   - 0005 IB VBO alias: freeing command-stream memory with GPUMEM_FREE_ID hangs A8XX; IBs are fetched

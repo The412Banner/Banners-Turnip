@@ -52,6 +52,13 @@ if [ "$a8xx" = 1 ]; then
 		|| { echo "[common] winnative/0002 (wave32 subgroups) did not reach ir3_lower_subgroups.c" >&2; exit 1; }
 	grep -q "cube_coord_hang_quirk = True" src/freedreno/common/freedreno_devices.py \
 		|| { echo "[common] winnative/0003 (cube-coord sanitize) did not reach freedreno_devices.py" >&2; exit 1; }
+	# The props field must close the props struct. With fuzz, patch once put it inside a comment
+	# further up (Mesa 4a8bf17d added has_fs_wave_pair_mode at the end), which only broke the compile.
+	python3 - <<'PY' || { echo "[common] winnative/0003: bool cube_coord_hang_quirk; is not the last field of props in freedreno_dev_info.h - rebase its hunk" >&2; exit 1; }
+import sys
+s = open("src/freedreno/common/freedreno_dev_info.h").read()
+sys.exit(0 if s.count("cube_coord_hang_quirk;") == 1 and "      bool cube_coord_hang_quirk;\n   } props;\n" in s else 1)
+PY
 	grep -q "SP_GFX_BINDLESS_INVALIDATE" src/freedreno/vulkan/tu_cmd_buffer.h \
 		|| { echo "[common] winnative/0004 (bindless invalidate) did not reach tu_cmd_buffer.h" >&2; exit 1; }
 	grep -q "KGSL_MEMFLAGS_VBO" src/freedreno/vulkan/tu_knl_kgsl.cc \
