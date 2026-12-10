@@ -133,12 +133,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.370 |
-| **Commit** | [`fe24cba`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/fe24cbaefe403aad62f8f4705612a68cbf68cc9a) |
+| **Commit** | [`20fe320`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/20fe32081af42489f6644400f98a5829be340c98) |
 | **Commit date** | 2026-12-10 |
-| **Commit title** | v3d: use clear count to clear bitset |
+| **Commit title** | nir/lower_ssbo: Add an addr_bit_size option |
 | **Build date** | 20261210 |
-| **Downloads** | X11 / AdrenoTools: 3 ZIPs · Bannerlator Wayland: 3 ZIPs · Linux runtime: 3 ZIPs |
-| **Release** | [v27.0.0-20261210](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261210) |
+| **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
+| **Release** | [v27.0.0-20261210-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261210-r2) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -148,8 +148,8 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261210-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261210-r2) | 2026-12-10 | [`20fe320`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/20fe32081af42489f6644400f98a5829be340c98) | nir/lower_ssbo: Add an addr_bit_size option | Vulkan 1.4.370 |
 | [v27.0.0-20261210](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261210) | 2026-12-10 | [`fe24cba`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/fe24cbaefe403aad62f8f4705612a68cbf68cc9a) | v3d: use clear count to clear bitset | Vulkan 1.4.370 |
-| [v27.0.0-20261209-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261209-r2) | 2026-12-09 | [`8eea9f6`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/8eea9f60f765369aa1b5ea8dcf620735604bb291) | kraid: Enable has_uclz | Vulkan 1.4.370 |
 <!-- RECENT_BUILDS_END -->
 
 ---
