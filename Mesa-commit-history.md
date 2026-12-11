@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261211](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261211) | 2026-12-11 | [`8a34e9a`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/8a34e9a029fcc03faf58edbaa1bdeada1e3f3a02) | anv: align video encode destination buffers to a page | Vulkan 1.4.370 |
 | [v27.0.0-20261210-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261210-r3) | 2026-12-10 | [`01783e9`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/01783e9d26b9e0ec8b74ec785b054e0a6c1b118e) | ci: Uprev crosvm | Vulkan 1.4.370 |
 | [v27.0.0-20261210-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261210-r2) | 2026-12-10 | [`20fe320`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/20fe32081af42489f6644400f98a5829be340c98) | nir/lower_ssbo: Add an addr_bit_size option | Vulkan 1.4.370 |
 | [v27.0.0-20261210](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261210) | 2026-12-10 | [`fe24cba`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/fe24cbaefe403aad62f8f4705612a68cbf68cc9a) | v3d: use clear count to clear bitset | Vulkan 1.4.370 |
