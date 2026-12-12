@@ -133,12 +133,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.370 |
-| **Commit** | [`8314cf0`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/8314cf0c2f04e05c8fc757abedd54feb815dc768) |
+| **Commit** | [`34f66dd`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/34f66dd5a0da928427228f93a0c83e8d87718b98) |
 | **Commit date** | 2026-12-12 |
-| **Commit title** | glx/apple: Mask the OpenGL surface layer with the visible region of the window |
+| **Commit title** | mesa/bufferobj: fix typos |
 | **Build date** | 20261212 |
 | **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
-| **Release** | [v27.0.0-20261212-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261212-r2) |
+| **Release** | [v27.0.0-20261212-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261212-r3) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -148,8 +148,8 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261212-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261212-r3) | 2026-12-12 | [`34f66dd`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/34f66dd5a0da928427228f93a0c83e8d87718b98) | mesa/bufferobj: fix typos | Vulkan 1.4.370 |
 | [v27.0.0-20261212-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261212-r2) | 2026-12-12 | [`8314cf0`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/8314cf0c2f04e05c8fc757abedd54feb815dc768) | glx/apple: Mask the OpenGL surface layer with the visible region of the window | Vulkan 1.4.370 |
-| [v27.0.0-20261211](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261211) | 2026-12-11 | [`8a34e9a`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/8a34e9a029fcc03faf58edbaa1bdeada1e3f3a02) | anv: align video encode destination buffers to a page | Vulkan 1.4.370 |
 <!-- RECENT_BUILDS_END -->
 
 ---
