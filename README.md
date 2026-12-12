@@ -133,12 +133,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.370 |
-| **Commit** | [`8a34e9a`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/8a34e9a029fcc03faf58edbaa1bdeada1e3f3a02) |
-| **Commit date** | 2026-12-11 |
-| **Commit title** | anv: align video encode destination buffers to a page |
-| **Build date** | 20261211 |
+| **Commit** | [`8314cf0`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/8314cf0c2f04e05c8fc757abedd54feb815dc768) |
+| **Commit date** | 2026-12-12 |
+| **Commit title** | glx/apple: Mask the OpenGL surface layer with the visible region of the window |
+| **Build date** | 20261212 |
 | **Downloads** | X11 / AdrenoTools: 3 ZIPs · Bannerlator Wayland: 3 ZIPs · Linux runtime: 3 ZIPs |
-| **Release** | [v27.0.0-20261211](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261211) |
+| **Release** | [v27.0.0-20261212](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261212) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -148,9 +148,8 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261212](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261212) | 2026-12-12 | [`8314cf0`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/8314cf0c2f04e05c8fc757abedd54feb815dc768) | glx/apple: Mask the OpenGL surface layer with the visible region of the window | Vulkan 1.4.370 |
 | [v27.0.0-20261211](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261211) | 2026-12-11 | [`8a34e9a`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/8a34e9a029fcc03faf58edbaa1bdeada1e3f3a02) | anv: align video encode destination buffers to a page | Vulkan 1.4.370 |
-| [v27.0.0-20261210-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261210-r3) | 2026-12-10 | [`01783e9`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/01783e9d26b9e0ec8b74ec785b054e0a6c1b118e) | ci: Uprev crosvm | Vulkan 1.4.370 |
-| [v27.0.0-20261210-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261210-r2) | 2026-12-10 | [`20fe320`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/20fe32081af42489f6644400f98a5829be340c98) | nir/lower_ssbo: Add an addr_bit_size option | Vulkan 1.4.370 |
 <!-- RECENT_BUILDS_END -->
 
 ---
