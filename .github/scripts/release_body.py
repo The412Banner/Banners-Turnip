@@ -363,13 +363,10 @@ def main():
         "opcodes 0x9 / 0xa; fixes SV_InstanceID in DXVK / vkd3d-proton), no category-4 repeat (*misakayuuki*), "
         "and the Droid-Deck/Drivers A850 shader fixes (*DeadmanDog*, Droid-Deck/Drivers#42; *maxjivi05*, "
         "Droid-Deck/Drivers#49). Mesa has no A850 entry yet, so before this the A8xx driver did not know the A850.",
-        "patches/a830_indexed_draw_split.py": ": Adreno 830 / 831 GPU hang in Cyberpunk 2077 (*Artem Peshkov*, "
-        "Mesa [issue 17166](https://gitlab.freedesktop.org/mesa/mesa/-/work_items/17166), not in Mesa yet; see " + link("patches/a830-indexed-split/SOURCE")
-        + "): only for Cyberpunk2077.exe on that GPU, long indexed draws go out in 6144-index pieces with a wait "
-        "between them. `TU_DIAGNOSTIC_SPLIT_INDEXED=1` turns it on for any game on any A8xx GPU, `=0` turns it off. "
-        "Once Mesa has it, the script does nothing.",
     }
     a8_lines += [f"- {link(x)}{a8_script_notes.get(x, '')}" for x in a8_scripts]
+    a8_lines.append("- **A830 / A831:** the Cyberpunk 2077 GPU hang is fixed in Mesa itself ([MR 47305](https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47305), "
+                    "*Danylo Piliaiev*), so our earlier stand-in fix (*Artem Peshkov*) is no longer added.")
     a8_lines += [
         "- **Max's WinNative series** (Max / MaxsTechReview, " + wnrepo + ", GPL-3.0), A8xx only: "
         + link(wn + "0001-tu-Emulate-VK_EXT_mesh_shader-with-compute.patch") + " mesh shaders emulated with compute and "
@@ -421,10 +418,8 @@ def main():
         "color mask as the Qualcomm driver (*adapted from " + vauzi + "*); extra chip IDs for the A829 and A845, "
         "and no category-4 repeat on the A845 / A850 (*misakayuuki*); GMEM off on the A810 and A829; the "
         "shuffle broadcast of " + link("patches/a8xx-dd/SOURCE") + ".",
-        "- **A830 / A831:** Cyberpunk 2077 GPU hang workaround (" + link("patches/a830_indexed_draw_split.py")
-        + ", *Artem Peshkov*, Mesa [issue 17166](https://gitlab.freedesktop.org/mesa/mesa/-/work_items/17166), not in Mesa yet), as in the A8xx driver: only for "
-        "Cyberpunk2077.exe, long indexed draws go out in 6144-index pieces with a wait between them; "
-        "`TU_DIAGNOSTIC_SPLIT_INDEXED=1` / `=0` forces it on / off on any A8xx GPU.",
+        "- **A830 / A831:** the Cyberpunk 2077 GPU hang is fixed in Mesa itself ([MR 47305](https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47305), *Danylo Piliaiev*), "
+        "so our earlier stand-in fix (*Artem Peshkov*) is no longer added.",
         "- **A850 (new in this build, tested on a REDMAGIC 12 Pro):**",
         "  - **Draw parameters as the Qualcomm driver** (" + link("patches/one/a850_draw_param_sysvals.py")
         + ", Banners-Turnip): the A850 microcode does not write draw index, base vertex and base instance for "
