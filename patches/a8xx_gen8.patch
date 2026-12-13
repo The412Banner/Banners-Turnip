@@ -259,11 +259,13 @@ index 5ce3bae..79ebb62 100644
          has_dual_wave_dispatch = True,
          round_robin_errata = False,
          max_texel_buffer_range_elements = (1 << 29) - 1,
-@@ -1521,16 +1521,29 @@ add_gpus([
+@@ -1521,18 +1521,29 @@ add_gpus([
         GPUId(chip_id=0xffff44010200, name="Adreno (TM) 812"),
      ], A6xxGPUInfo(
          CHIP.A8XX,
 -        [a7xx_base, a7xx_gen3, a8xx_base, a8xx_gen1, a8xx_vpc_cache_sm, GPUProps(
+-            # No RT support
+-            has_ray_intersection = False,
 -            # This is possibly also needed for a830 (and all of a8xx),
 -            # move to a8xx_base if confirmed needed for a830.
 +        [a7xx_base, a7xx_gen3, a8xx_base, a8xx_gen2, a8xx_vpc_cache_sm, GPUProps(
