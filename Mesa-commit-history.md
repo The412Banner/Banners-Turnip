@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261213](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261213) | 2026-12-13 | [`cad5ef5`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/cad5ef5553b83009f6e5c805011b653bd72a46db) | st/mesa: don't pass too many levels to can_create_resource | Vulkan 1.4.370 |
 | [v27.0.0-20261212-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261212-r3) | 2026-12-12 | [`34f66dd`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/34f66dd5a0da928427228f93a0c83e8d87718b98) | mesa/bufferobj: fix typos | Vulkan 1.4.370 |
 | [v27.0.0-20261212-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261212-r2) | 2026-12-12 | [`8314cf0`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/8314cf0c2f04e05c8fc757abedd54feb815dc768) | glx/apple: Mask the OpenGL surface layer with the visible region of the window | Vulkan 1.4.370 |
 | [v27.0.0-20261212](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261212) | 2026-12-12 | [`8314cf0`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/8314cf0c2f04e05c8fc757abedd54feb815dc768) | glx/apple: Mask the OpenGL surface layer with the visible region of the window | Vulkan 1.4.370 |

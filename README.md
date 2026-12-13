@@ -133,12 +133,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.370 |
-| **Commit** | [`34f66dd`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/34f66dd5a0da928427228f93a0c83e8d87718b98) |
-| **Commit date** | 2026-12-12 |
-| **Commit title** | mesa/bufferobj: fix typos |
-| **Build date** | 20261212 |
-| **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
-| **Release** | [v27.0.0-20261212-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261212-r3) |
+| **Commit** | [`cad5ef5`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/cad5ef5553b83009f6e5c805011b653bd72a46db) |
+| **Commit date** | 2026-12-13 |
+| **Commit title** | st/mesa: don't pass too many levels to can_create_resource |
+| **Build date** | 20261213 |
+| **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 3 ZIPs · Linux runtime: 3 ZIPs |
+| **Release** | [v27.0.0-20261213](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261213) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -148,8 +148,8 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261213](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261213) | 2026-12-13 | [`cad5ef5`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/cad5ef5553b83009f6e5c805011b653bd72a46db) | st/mesa: don't pass too many levels to can_create_resource | Vulkan 1.4.370 |
 | [v27.0.0-20261212-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261212-r3) | 2026-12-12 | [`34f66dd`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/34f66dd5a0da928427228f93a0c83e8d87718b98) | mesa/bufferobj: fix typos | Vulkan 1.4.370 |
-| [v27.0.0-20261212-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261212-r2) | 2026-12-12 | [`8314cf0`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/8314cf0c2f04e05c8fc757abedd54feb815dc768) | glx/apple: Mask the OpenGL surface layer with the visible region of the window | Vulkan 1.4.370 |
 <!-- RECENT_BUILDS_END -->
 
 ---
