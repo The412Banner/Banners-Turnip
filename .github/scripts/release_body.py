@@ -357,8 +357,9 @@ def main():
         "Added only while Mesa has no A825; once Mesa has its own ("
         "[MR 46716](https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46716), Artem Peshkov) the driver "
         "uses Mesa's.",
-        "patches/a850.py": ": the Adreno 850 (Banners-Turnip, as in Banners-AIO): own device entry (the 3-slice "
-        "A840 one with the register values the Qualcomm driver writes on the A850), draw index / base vertex / base "
+        "patches/a850.py": ": the Adreno 850 (Banners-Turnip, as in Banners-AIO): own device entry (every value "
+        "with its source: KGSL on the phone, Qualcomm driver recordings and limits, measurements, Mesa MR 45384 "
+        "where those give no answer), draw index / base vertex / base "
         "instance from vertex-shader input registers as the Qualcomm driver does (register 0xa00a, multi-draw "
         "opcodes 0x9 / 0xa; fixes SV_InstanceID in DXVK / vkd3d-proton), no category-4 repeat (*misakayuuki*), "
         "and the Droid-Deck/Drivers A850 shader fixes (*DeadmanDog*, Droid-Deck/Drivers#42; *maxjivi05*, "
@@ -440,9 +441,11 @@ def main():
         "registers (register 0xa00a with VFD_CNTL_6 bit 1, DST_OFF 0), direct draws that read them go out as "
         "one-draw indirect packets, multi-draws use the Qualcomm multi-draw opcodes 0x9 / 0xa. Same speed as "
         "before (Cyberpunk 2077 benchmark -1 %, within run-to-run noise).",
-        "  - **Own device entry:** the 3-slice A840 settings plus the register values the Qualcomm driver writes "
-        "on the A850 (PC_UNKNOWN_980B 0x00c00280, RB_BIN_FOVEAT_XY_FDM_OFFSET 0-5 = 0). Before, the A850 "
-        "used the A840 entry unchanged.",
+        "  - **Own device entry:** no longer a copy of the A840 entry; every value has its source next to it "
+        "(KGSL on the phone, the Qualcomm driver's recordings and limits, measurements, Mesa MR 45384 where those "
+        "give no answer), incl. the register values the Qualcomm driver writes on the A850 (PC_UNKNOWN_980B "
+        "0x00c00280, RB_BIN_FOVEAT_XY_FDM_OFFSET 0-5 = 0). Vulkan CTS 1,601 cases 0 failures; speed within "
+        "noise, Vulkan cube +18 % (AIO Graphics Test, GPU held at 1126 MHz).",
         "  - **From " + ddrv + "** (copied unchanged, with permission): texture size / level / LOD queries with a "
         "16-bit destination (*DeadmanDog*, Droid-Deck/Drivers#42); six delay slots before address-register writes and after "
         "dp2acc / dp4acc, linear compute order for shaders with subgroup operations, interpolateAtSample at "
