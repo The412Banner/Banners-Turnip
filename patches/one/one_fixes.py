@@ -28,6 +28,25 @@ Not applied since 2026-11-26: dd/scripts/process_heap_usage.py (memory budget co
 Mesa has it since a5b7ecdf (MR 46620, "tu: Track heap budget across instances"): one shared budget per
 GPU for the process (KGSL: one for all), and the script's anchors are gone.
 
+DD-Turnip v1.6.0 additions (Droid-Deck/Drivers 1b1de9b5, ported 2026-12-13), applied after the A850 parts,
+in DD's order, generic code unless noted:
+  dd/tu/0003   release oversized command stream BOs on reset (#40, xlulx)
+  dd/scripts/tu_serialized_retained_nir.py + dd/tu/0002   keep retained LTO NIR serialized (#38, xlulx)
+  dd/tu/0004   map pipeline layout sets onto hardware slots (#55, maxjivi05)
+  dd/tu/0005   A2 alpha precision, A8xx under KGSL only (run-time check) (#50, maxjivi05, from Igalia MR 45973)
+  dd/tu/0006   device-local-only memory type for native Vulkan (#55, maxjivi05)
+  dd/scripts/linux_gralloc_exports.py   DroidDeck compositor display buffers (#26 + #45, MaxsTechReview);
+               Android and Linux builds only (DD's targets); needs DroidDeck's socket at run time
+  dd/tu/0007 + dd/tu/0008   VK_EXT_descriptor_heap behind TU_EXPERIMENTAL=descriptor_heap (#56, Connor Abbott
+               MR 45146 rebased + maxjivi05)
+  dd/linux/0009   mesh setup shader with embedded samplers (#56, Connor Abbott); every build, because our
+               mesh shader emulation (a8xx-winnative/0001) is in every build, not only Linux as in DD
+  dd/linux/0008   KGSL GPU stays visible with VK_KHR_display (#53, maxjivi05); Linux and Wayland builds
+  dd/linux/0007   DroidDeck game-frame acquire fences, opt-in (#48, Kurt Himebauch); Linux build only (its
+               Wayland protocol edits clash with our banner_ahb_wsi.py on the Wayland build)
+Which build this is: tag banner-wayland (build_turnip_wayland.sh) or banner-linux (build_turnip_linux.sh, also
+found by its kgsl-drm-node change in tu_knl_kgsl.cc), else Android.
+
 Every step must change the tree or find its change already in Mesa; anything else stops the
 build. Sources and authors: dd/SOURCE.md.
 """
@@ -131,6 +150,38 @@ def devices_edits():
     DEVICES.write_text(c)
 
 
+def build_kind():
+    for tag, kind in (("banner-wayland", "wayland"), ("banner-linux", "linux")):
+        if subprocess.run(["git", "rev-parse", "-q", "--verify", f"refs/tags/{tag}"],
+                          capture_output=True).returncode == 0:
+            return kind
+    kgsl = Path("src/freedreno/vulkan/tu_knl_kgsl.cc")
+    if kgsl.is_file() and "local_major = device->master_major" in kgsl.read_text():
+        return "linux"
+    return "android"
+
+
+def dd_v160(kind):
+    print(f"one_fixes.py: DD-Turnip v1.6.0 additions ({kind} build)")
+    run_patch("tu/0003-tu-release-oversized-cs-bos-on-reset.patch")
+    run_script("scripts/tu_serialized_retained_nir.py")
+    run_patch("tu/0002-tu-keep-retained-lto-nir-serialized.patch")
+    if kind in ("linux", "wayland"):
+        run_patch("linux/0008-tu-kgsl-allow-khr-display.patch")
+    for rel in ("tu/0004-tu-map-pipeline-layout-sets-to-hardware-slots.patch",
+                "tu/0005-tu-a8xx-a2-alpha-precision.patch",
+                "tu/0006-tu-expose-device-local-only-memory-type.patch"):
+        run_patch(rel)
+    if kind in ("android", "linux"):
+        run_script("scripts/linux_gralloc_exports.py")
+    for rel in ("tu/0007-tu-ext-descriptor-heap.patch",
+                "tu/0008-tu-64byte-ssbo-only-with-descriptor-heap.patch",
+                "linux/0009-tu-mesh-setup-embedded-samplers.patch"):
+        run_patch(rel)
+    if kind == "linux":
+        run_patch("linux/0007-dd-game-frame-acquire.patch")
+
+
 def main():
     if not DEVICES.is_file():
         die("run from the Mesa source tree")
@@ -148,6 +199,7 @@ def main():
     devices_edits()
     # cat4 workaround, DD-Turnip A850 fixes, A850 draw parameters (patches/a850.py).
     a850.apply_fixes()
+    dd_v160(build_kind())
     print("one_fixes.py: done")
 
 

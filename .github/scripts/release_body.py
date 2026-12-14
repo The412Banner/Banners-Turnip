@@ -408,6 +408,15 @@ def main():
         "driver has it.",
         "- **Every GPU on Android:** IMapper5 gralloc backend and UBWC-compressed swapchain buffers (*Leb-Sun*, "
         + ddrv + ").",
+        "- **Every GPU, from DD-Turnip v1.6.0** (" + ddrv + ", copied unchanged): command-stream memory released "
+        "on reset (no growth, *xlulx*, Droid-Deck/Drivers#40); retained link-time NIR kept serialized (Counter-Strike 2 "
+        "crash on Android, *xlulx*, #38); pipeline layout sets mapped onto hardware slots and a device-local-only "
+        "memory type for native Vulkan (*maxjivi05*, #55); A2B10G10R10 alpha precision on A8xx under KGSL "
+        "(*maxjivi05*, #50, from Igalia MR 45973); `VK_EXT_descriptor_heap` behind `TU_EXPERIMENTAL=descriptor_heap` "
+        "(*Connor Abbott*, Mesa MR 45146, rebased in #56, with *maxjivi05*'s 64-byte SSBO change); DroidDeck "
+        "compositor display buffers on Android and Linux (*MaxsTechReview*, #26 / #45); on Linux and Wayland the "
+        "GPU stays visible with `VK_KHR_display` (*maxjivi05*, #53); on Linux opt-in acquire fences for DroidDeck's "
+        "compositor (*Kurt Himebauch*, #48).",
         "- **A6xx / A7xx:** as Standard plus the above (incl. the A6xx D32S8 change, Mesa MR 46926).",
         "- **A710 / A720 / A722 / A725 / A730:** early preamble and scalar predicates off (*DroidDeck*, " + ddrv + ").",
         "- **A722:** " + vauzi + "'s registers (*Vauzi-17*) and GMEM off (GMEM gives CCU write page faults on the "

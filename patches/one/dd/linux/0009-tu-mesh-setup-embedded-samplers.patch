@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Connor Abbott <cwabbott0@gmail.com>
+Date: Tue, 6 Oct 2026 17:17:53 -0400
+Subject: [PATCH] tu: Pass embedded samplers to the mesh setup shader
+
+tu_shader_create takes the embedded sampler array since tu/0007.
+---
+diff --git a/src/freedreno/vulkan/tu_shader.cc b/src/freedreno/vulkan/tu_shader.cc
+index 46f58b33..e7bdb77b 100755
+--- a/src/freedreno/vulkan/tu_shader.cc
++++ b/src/freedreno/vulkan/tu_shader.cc
+@@ -4886,8 +4886,9 @@ tu_mesh_setup_create(struct tu_device *dev, struct tu_shader **shader)
+    struct tu_shader_info info = {};
+    struct tu_pipeline_layout layout = {};
++   struct vk_sampler_state_array embedded_samplers = {};
+ 
+    tu_lower_nir(dev, nir, &key, &ir3_key, &info);
+-   return tu_shader_create(dev, shader, nir, &key, &info, &ir3_key, NULL, 0,
+-                           &layout, false);
++   return tu_shader_create(dev, shader, nir, &embedded_samplers, &key, &info,
++                           &ir3_key, NULL, 0, &layout, false);
+ }
+ 

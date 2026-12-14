@@ -1,0 +1,74 @@
+From 13e2b56afe815760b93def282b5364ade9a66a37 Mon Sep 17 00:00:00 2001
+From: maxjivi05 <maxjividen@gmail.com>
+Date: Sat, 12 Dec 2026 11:15:02 -0500
+Subject: [PATCH] tu: Expose the device-local-only memory type to native
+ Vulkan applications
+
+Every memory type turnip reports on UMA is HOST_VISIBLE. Allocators that
+ask for DEVICE_LOCAL memory and treat a HOST_VISIBLE type as the wrong
+heap, such as the FidelityFX Vulkan backend, find no type for their
+images and fail context creation, and some of them leak what they set
+up on each retry until the process runs out of memory.
+
+tu_expose_device_local_only_memory_type already adds a DEVICE_LOCAL-only
+type, but it was enabled for one application only. Enable it by default
+and keep it off for the API translation layers (DXVK, vkd3d-proton, zink,
+ANGLE and the Android framework), where the extra type would make
+vkd3d-proton treat the device as non-UMA. The per-application rule that
+enabled it is now covered by the default and is removed. The environment
+option still overrides the default either way.
+---
+ src/freedreno/vulkan/00-turnip-defaults.conf | 14 +++-----------
+ src/freedreno/vulkan/tu_drirc_gen.py         |  4 ++--
+ 2 files changed, 5 insertions(+), 13 deletions(-)
+
+diff --git a/src/freedreno/vulkan/00-turnip-defaults.conf b/src/freedreno/vulkan/00-turnip-defaults.conf
+index 0558c84d..8f813dd5 100644
+--- a/src/freedreno/vulkan/00-turnip-defaults.conf
++++ b/src/freedreno/vulkan/00-turnip-defaults.conf
+@@ -62,6 +62,9 @@
+             <!-- Many Unreal Engine 5 games require tu_enable_ssbo_emulation -->
+             <option name="tu_enable_ssbo_emulation" value="true" />
+         </engine>
++        <engine engine_name_match="DXVK|vkd3d|mesa zink|ANGLE|android framework">
++            <option name="tu_expose_device_local_only_memory_type" value="false" />
++        </engine>
+         <engine engine_name_match="ANGLE">
+             <!--
+                ANGLE uses customBorderColorWithoutFormat on D24S8 and doesn't check
+@@ -146,17 +149,6 @@
+         <application name="UNCHARTED: Legacy of Thieves Collection" application_name_match="^(u4|tll)(-l)?[.]exe$">
+             <option name="tu_enable_ssbo_emulation" value="true" />
+         </application>
+-        <application name="Red Dead Redemption 2" application_name_match="Red Dead Redemption 2">
+-            <!-- RDR2's native Vulkan renderer reports this application name
+-                 (its D3D12/vkd3d-proton path reports the executable name
+-                 "RDR2.exe" instead and must keep UMA). The shipped AMD FSR2
+-                 Vulkan backend requires a non-host-visible DEVICE_LOCAL
+-                 memory type ("invisible heap" rule written for discrete
+-                 GPUs) and fails on UMA without one.
+-                 See: https://gitlab.freedesktop.org/mesa/mesa/-/issues/16292
+-            -->
+-            <option name="tu_expose_device_local_only_memory_type" value="true" />
+-        </application>
+         <application name="Metal Gear Solid 4" application_name_match="mgs4.exe">
+              <!-- MGS4 with DX12 uses DGC for shadows and some menu text. It seems to have some workarounds for AMD.
+                   TODO: Remove this when/if we add support for DGC.
+diff --git a/src/freedreno/vulkan/tu_drirc_gen.py b/src/freedreno/vulkan/tu_drirc_gen.py
+index 4400153c..ba7b7b20 100644
+--- a/src/freedreno/vulkan/tu_drirc_gen.py
++++ b/src/freedreno/vulkan/tu_drirc_gen.py
+@@ -99,8 +99,8 @@ def declare_options():
+         B("tu_override_uncached_as_cache_coherent", False,
+           "Replaces uncached-host allocations with cached-coherent-host when possible. Only useful under x86 emulation where memory accesses tend to be atomic",
+           c_name="override_uncached_as_cache_coherent"),
+-        B("tu_expose_device_local_only_memory_type", False,
+-          "Expose an extra DEVICE_LOCAL-only memory type. Some applications may unconditionally expect non-HOST_VISIBLE memory available, also its presence signals vkd3d-proton that device is non-UMA, which we may need to force for d3d12 traces compatibility purpose.",
++        B("tu_expose_device_local_only_memory_type", True,
++          "Expose an extra DEVICE_LOCAL-only memory type. Some applications may unconditionally expect non-HOST_VISIBLE memory available, also its presence signals vkd3d-proton that device is non-UMA, so API translation layers keep the all-HOST_VISIBLE list.",
+           c_name="expose_device_local_only_memory_type"),
+         B("tu_restrict_subgroup_size_64", False,
+           "Restrict subgroup size to 64 (instead of a max of 128) to work around games assuming desktop GPU 32/64 sizes",
+-- 
+2.43.0
+

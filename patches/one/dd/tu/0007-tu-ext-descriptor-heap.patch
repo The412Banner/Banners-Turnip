@@ -1,0 +1,2791 @@
+From 3b69b2f1a6bbd0f39c088384a96ffb54a38fb6da Mon Sep 17 00:00:00 2001
+From: Connor Abbott <cwabbott0@gmail.com>
+Date: Tue, 6 Oct 2026 17:17:53 -0400
+Subject: [PATCH] tu: VK_EXT_descriptor_heap
+
+Mesa MR 45146 (30 commits), rebased onto Mesa main and this patch set.
+The extension, together with VK_KHR_shader_untyped_pointers, is only
+advertised with TU_EXPERIMENTAL=descriptor_heap. vkd3d-proton gets
+tu_enable_64byte_ssbo by default.
+
+Rebase changes against the MR: the ldg/stg offset helper now lives in
+ir3_ldg_stg.h; the vm_bind fence is closed by the kernel backend; SSBO
+and texel buffer emulation read the heap descriptor through
+load_descriptor_dwords, so the emulated sizes and addresses use the
+heap on A6XX; pipeline
+layout slot mapping (tu/0004) and the A2 alpha pass (tu/0005) are skipped
+when a shader has no pipeline layout; the per-stage embedded sampler
+array is sized from the stage info array.
+---
+diff --git a/src/compiler/nir/nir_lower_explicit_io.c b/src/compiler/nir/nir_lower_explicit_io.c
+index 7a898c3e..b130e20f 100644
+--- a/src/compiler/nir/nir_lower_explicit_io.c
++++ b/src/compiler/nir/nir_lower_explicit_io.c
+@@ -1423,5 +1423,5 @@ build_addr(nir_builder *b, nir_intrinsic_instr *intrin, nir_def *base_addr,
+    unsigned max_shift = get_max_shift(intrin, b->shader->options);
+ 
+-   if (max_shift) {
++   if (max_shift && !addr_format_is_global(addr_format, nir_var_mem_ssbo)) {
+       /* In order to calculate a shifted address, we have to walk the full
+        * deref chain. In that case, providing a base_addr that's not the
+diff --git a/src/freedreno/ir3/ir3_compiler_nir.c b/src/freedreno/ir3/ir3_compiler_nir.c
+index 17200cbd..88a9123a 100644
+--- a/src/freedreno/ir3/ir3_compiler_nir.c
++++ b/src/freedreno/ir3/ir3_compiler_nir.c
+@@ -2886,4 +2886,5 @@ emit_intrinsic(struct ir3_context *ctx, nir_intrinsic_instr *intr)
+       break;
+    case nir_intrinsic_load_global:
++   case nir_intrinsic_load_global_constant:
+    case nir_intrinsic_load_global_offset:
+       ctx->funcs->emit_intrinsic_load_global(ctx, intr, dst);
+diff --git a/src/freedreno/ir3/ir3_ldg_stg.h b/src/freedreno/ir3/ir3_ldg_stg.h
+index d94de4da..babc5a39 100644
+--- a/src/freedreno/ir3/ir3_ldg_stg.h
++++ b/src/freedreno/ir3/ir3_ldg_stg.h
+@@ -82,7 +82,9 @@ ldg_stg_offset(struct ir3_context *ctx, nir_intrinsic_instr *intr)
+           intr->intrinsic == nir_intrinsic_store_global_offset ||
+           intr->intrinsic == nir_intrinsic_load_global ||
++          intr->intrinsic == nir_intrinsic_load_global_constant ||
+           intr->intrinsic == nir_intrinsic_store_global);
+ 
+    if (intr->intrinsic == nir_intrinsic_load_global ||
++       intr->intrinsic == nir_intrinsic_load_global_constant ||
+        intr->intrinsic == nir_intrinsic_store_global) {
+       return (struct ldg_stg_offset){
+diff --git a/src/freedreno/vulkan/00-turnip-defaults.conf b/src/freedreno/vulkan/00-turnip-defaults.conf
+index 8f813dd5..8868f4b2 100644
+--- a/src/freedreno/vulkan/00-turnip-defaults.conf
++++ b/src/freedreno/vulkan/00-turnip-defaults.conf
+@@ -50,4 +50,5 @@
+         <engine engine_name_match="vkd3d">
+             <option name="tu_enable_softfloat32" value="true" />
++            <option name="tu_enable_64byte_ssbo" value="true" />
+             <!--
+                 vkd3d-proton 3.0 uses push descriptors for root CBVs on Qualcomm.
+diff --git a/src/freedreno/vulkan/meson.build b/src/freedreno/vulkan/meson.build
+index 2b5eafea..de3352ea 100644
+--- a/src/freedreno/vulkan/meson.build
++++ b/src/freedreno/vulkan/meson.build
+@@ -45,4 +45,5 @@ libtu_files = files(
+   'tu_descriptor_set.cc',
+   'tu_dynamic_rendering.cc',
++  'tu_embedded_sampler_heap.cc',
+   'tu_event.cc',
+   'tu_formats.cc',
+diff --git a/src/freedreno/vulkan/tu_buffer.cc b/src/freedreno/vulkan/tu_buffer.cc
+index 1ff45db2..2f646c52 100644
+--- a/src/freedreno/vulkan/tu_buffer.cc
++++ b/src/freedreno/vulkan/tu_buffer.cc
+@@ -209,5 +209,6 @@ tu_BindBufferMemory2(VkDevice device,
+          if (buffer->vk.usage &
+              (VK_BUFFER_USAGE_2_SAMPLER_DESCRIPTOR_BUFFER_BIT_EXT |
+-              VK_BUFFER_USAGE_2_RESOURCE_DESCRIPTOR_BUFFER_BIT_EXT))
++              VK_BUFFER_USAGE_2_RESOURCE_DESCRIPTOR_BUFFER_BIT_EXT |
++              VK_BUFFER_USAGE_2_DESCRIPTOR_HEAP_BIT_EXT))
+             tu_bo_allow_dump(dev, mem->bo);
+ #ifdef HAVE_PERFETTO
+diff --git a/src/freedreno/vulkan/tu_clear_blit.cc b/src/freedreno/vulkan/tu_clear_blit.cc
+index 129ef9b4..4a672a1f 100644
+--- a/src/freedreno/vulkan/tu_clear_blit.cc
++++ b/src/freedreno/vulkan/tu_clear_blit.cc
+@@ -1228,6 +1228,6 @@ r3d_common(struct tu_cmd_buffer *cmd, struct tu_cs *cs, enum r3d_type type,
+    }
+ 
+-   tu6_emit_xs_constants(cs, MESA_SHADER_VERTEX, vs, vs_iova);
+-   tu6_emit_xs_constants(cs, MESA_SHADER_FRAGMENT, fs, fs_iova);
++   tu6_emit_xs_constants(cs, MESA_SHADER_VERTEX, NULL, vs, vs_iova, 0);
++   tu6_emit_xs_constants(cs, MESA_SHADER_FRAGMENT, NULL, fs, fs_iova, 0);
+ 
+    tu_cs_emit_regs(cs, PC_CNTL(CHIP));
+diff --git a/src/freedreno/vulkan/tu_cmd_buffer.cc b/src/freedreno/vulkan/tu_cmd_buffer.cc
+index 95a89d5c..14b147f4 100644
+--- a/src/freedreno/vulkan/tu_cmd_buffer.cc
++++ b/src/freedreno/vulkan/tu_cmd_buffer.cc
+@@ -4664,4 +4664,23 @@ tu_BeginCommandBuffer(VkCommandBuffer commandBuffer,
+             break;
+          }
++         case VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_DESCRIPTOR_HEAP_INFO_EXT: {
++            const VkCommandBufferInheritanceDescriptorHeapInfoEXT *heap_info =
++               (VkCommandBufferInheritanceDescriptorHeapInfoEXT *) ext;
++
++            /* Binding heaps doesn't immediately emit anything, only dirties
++             * descriptor state to be emitted when there is a draw, so we need
++             * to re-emit it here in the secondary in case there hasn't been a
++             * draw and it needs to be emitted.
++             */
++            if (heap_info->pResourceHeapBindInfo) {
++               TU_CALLX(cmd_buffer->device, tu_CmdBindResourceHeapEXT)(
++                  commandBuffer, heap_info->pResourceHeapBindInfo);
++            }
++            if (heap_info->pSamplerHeapBindInfo) {
++               tu_CmdBindSamplerHeapEXT(commandBuffer,
++                                        heap_info->pSamplerHeapBindInfo);
++            }
++            break;
++         }
+          default:
+             break;
+@@ -5270,4 +5289,70 @@ tu_CmdBindDescriptorBufferEmbeddedSamplers2EXT(
+ }
+ 
++VKAPI_ATTR void VKAPI_CALL
++tu_CmdBindSamplerHeapEXT(
++    VkCommandBuffer                 commandBuffer,
++    const VkBindHeapInfoEXT*        pBindInfo)
++{
++   VK_FROM_HANDLE(tu_cmd_buffer, cmd, commandBuffer);
++
++   /* The HW has different bindless bases for compute and gfx, but the
++    * descriptor heap is shared.
++    */
++
++   for (unsigned i = 0; i < ARRAY_SIZE(cmd->descriptors); i++) {
++      struct tu_descriptor_state *desc_sets = &cmd->descriptors[i];
++
++      desc_sets->set_iova[TU_SAMPLER_HEAP_INDEX] =
++         pBindInfo->heapRange.address | BINDLESS_DESCRIPTOR_16B;
++      desc_sets->max_sets_bound =
++         MAX2(desc_sets->max_sets_bound, TU_SAMPLER_HEAP_INDEX + 1);
++
++      tu_dirty_desc_sets(cmd, (VkPipelineBindPoint)i);
++   }
++}
++
++template <chip CHIP>
++VKAPI_ATTR void VKAPI_CALL
++tu_CmdBindResourceHeapEXT(
++    VkCommandBuffer                 commandBuffer,
++    const VkBindHeapInfoEXT*        pBindInfo)
++{
++   VK_FROM_HANDLE(tu_cmd_buffer, cmd, commandBuffer);
++
++   /* Allocate and fill the descriptor for loading heap data. */
++   struct tu_cs_memory memory;
++   VkResult result =
++      tu_cs_alloc(&cmd->sub_cs, 2, FDL6_TEX_CONST_DWORDS, &memory);
++   if (result != VK_SUCCESS) {
++      vk_command_buffer_set_error(&cmd->vk, result);
++      return;
++   }
++
++   tu_write_buffer_descriptor_addr<CHIP>(cmd->device,
++                                         memory.map,
++                                         pBindInfo->heapRange.address,
++                                         pBindInfo->heapRange.size);
++
++   for (unsigned i = 0; i < ARRAY_SIZE(cmd->descriptors); i++) {
++      struct tu_descriptor_state *desc_sets = &cmd->descriptors[i];
++
++      desc_sets->set_iova[TU_RESOURCE_HEAP_INDEX] =
++         pBindInfo->heapRange.address | BINDLESS_DESCRIPTOR_64B;
++      desc_sets->set_iova[TU_RESOURCE_HEAP_DATA_INDEX] =
++         memory.iova | BINDLESS_DESCRIPTOR_64B;
++      /* Embedded samplers can be used without a sampler heap, since we don't
++       * require any reserved space, but they require a resource heap since
++       * samplers can't be accessed alone. Set them here.
++       */
++      desc_sets->set_iova[TU_EMBEDDED_SAMPLER_HEAP_INDEX] =
++         cmd->device->embedded_sampler_bo->iova | BINDLESS_DESCRIPTOR_16B;
++      desc_sets->max_sets_bound =
++         MAX2(desc_sets->max_sets_bound, TU_EMBEDDED_SAMPLER_HEAP_INDEX + 1);
++
++      tu_dirty_desc_sets(cmd, (VkPipelineBindPoint)i);
++   }
++}
++TU_GENX(tu_CmdBindResourceHeapEXT);
++
+ static VkResult
+ tu_push_descriptor_set_update_layout(struct tu_device *device,
+@@ -5569,4 +5654,14 @@ tu_CmdPushConstants2KHR(VkCommandBuffer commandBuffer,
+ }
+ 
++VKAPI_ATTR void VKAPI_CALL
++tu_CmdPushDataEXT(VkCommandBuffer commandBuffer,
++                  const VkPushDataInfoEXT *pPushDataInfo)
++{
++   VK_FROM_HANDLE(tu_cmd_buffer, cmd, commandBuffer);
++   memcpy((char *) cmd->push_constants + pPushDataInfo->offset,
++          pPushDataInfo->data.address, pPushDataInfo->data.size);
++   cmd->state.dirty |= TU_CMD_DIRTY_SHADER_CONSTS;
++}
++
+ /* Clean everything which has been made available but we haven't actually
+  * cleaned yet.
+@@ -6180,5 +6275,7 @@ vk2tu_access(VkAccessFlags2 flags, VkAccessFlags3KHR flags2,
+ 
+    if (gfx_read_access(flags, stages,
+-                       VK_ACCESS_2_DESCRIPTOR_BUFFER_READ_BIT_EXT,
++                       VK_ACCESS_2_DESCRIPTOR_BUFFER_READ_BIT_EXT |
++                       VK_ACCESS_2_SAMPLER_HEAP_READ_BIT_EXT |
++                       VK_ACCESS_2_RESOURCE_HEAP_READ_BIT_EXT,
+                        SHADER_STAGES)) {
+       if (sparse_aliasing)
+@@ -8083,8 +8180,10 @@ tu7_emit_shared_preamble_consts(
+    uint32_t *push_constants)
+ {
+-   tu_cs_emit_pkt4(cs, SP_SHARED_CONSTANT_GFX_REG(CHIP, shared_consts->lo_dwords).reg,
+-                   shared_consts->dwords);
+-   tu_cs_emit_array(cs, push_constants + shared_consts->lo_dwords,
+-                    shared_consts->dwords);
++   if (shared_consts->dwords > 0) {
++      tu_cs_emit_pkt4(cs, SP_SHARED_CONSTANT_GFX_REG(CHIP, shared_consts->lo_dwords).reg,
++                      shared_consts->dwords);
++      tu_cs_emit_array(cs, push_constants + shared_consts->lo_dwords,
++                       shared_consts->dwords);
++   }
+ }
+ 
+diff --git a/src/freedreno/vulkan/tu_common.h b/src/freedreno/vulkan/tu_common.h
+index 16a58e3a..78df82c8 100644
+--- a/src/freedreno/vulkan/tu_common.h
++++ b/src/freedreno/vulkan/tu_common.h
+@@ -92,4 +92,5 @@
+    (MAX_DYNAMIC_UNIFORM_BUFFERS + 2 * MAX_DYNAMIC_STORAGE_BUFFERS) *         \
+    FDL6_TEX_CONST_DWORDS
++#define TU_MAX_EMBEDDED_SAMPLERS 2048
+ 
+ #define TU_MAX_VIS_STREAMS 4
+@@ -150,4 +151,15 @@
+ #define TU_FDM_OFFSET_GRANULARITY 8
+ 
++/* Bindless base layout for descriptor heaps */
++#define TU_RESOURCE_HEAP_INDEX 0
++/* This always contains a single internal SSBO descriptor with the heap data.
++ * This lets us use the texture cache for loading resource heap data, both
++ * internally and requested by the user.
++ * TODO: This could be a UBO instead on gen8+ probably.
++ */
++#define TU_RESOURCE_HEAP_DATA_INDEX 1
++#define TU_EMBEDDED_SAMPLER_HEAP_INDEX 2
++#define TU_SAMPLER_HEAP_INDEX 3
++
+ enum tu_predicate_bit {
+    TU_PREDICATE_LOAD_STORE = 0,
+diff --git a/src/freedreno/vulkan/tu_descriptor_set.cc b/src/freedreno/vulkan/tu_descriptor_set.cc
+index f7f591c7..4c4b8a74 100644
+--- a/src/freedreno/vulkan/tu_descriptor_set.cc
++++ b/src/freedreno/vulkan/tu_descriptor_set.cc
+@@ -554,6 +554,4 @@ tu_pipeline_layout_init(struct tu_pipeline_layout *layout)
+    }
+    _mesa_blake3_update(&ctx, &layout->num_sets, sizeof(layout->num_sets));
+-   _mesa_blake3_update(&ctx, &layout->push_constant_size,
+-                     sizeof(layout->push_constant_size));
+    if (layout->num_api_sets != layout->num_sets ||
+        layout->slot_mask != BITFIELD_MASK(layout->num_sets)) {
+@@ -636,14 +634,4 @@ tu_CreatePipelineLayout(VkDevice _device,
+    }
+ 
+-   layout->push_constant_size = 0;
+-
+-   for (unsigned i = 0; i < pCreateInfo->pushConstantRangeCount; ++i) {
+-      const VkPushConstantRange *range = pCreateInfo->pPushConstantRanges + i;
+-      layout->push_constant_size =
+-         MAX2(layout->push_constant_size, range->offset + range->size);
+-   }
+-
+-   layout->push_constant_size = align(layout->push_constant_size, 16);
+-
+    tu_pipeline_layout_init(layout);
+ 
+@@ -1045,8 +1033,7 @@ tu_FreeDescriptorSets(VkDevice _device,
+ template <chip CHIP>
+ static void
+-write_texel_buffer_descriptor_addr(uint32_t *dst,
+-                                   const VkDescriptorAddressInfoEXT *buffer_info)
++write_texel_buffer_descriptor_addr(uint32_t *dst, VkFormat vk_format, uint64_t va, uint64_t range)
+ {
+-   if (!buffer_info || buffer_info->address == 0) {
++   if (!va) {
+       memset(dst, 0, FDL6_TEX_CONST_DWORDS * sizeof(uint32_t));
+    } else {
+@@ -1054,6 +1041,6 @@ write_texel_buffer_descriptor_addr(uint32_t *dst,
+                           PIPE_SWIZZLE_W };
+       fdl6_buffer_view_init<CHIP>(dst,
+-                                  vk_format_to_pipe_format(buffer_info->format),
+-                                  swiz, buffer_info->address, buffer_info->range);
++                                  vk_format_to_pipe_format(vk_format),
++                                  swiz, va, range);
+    }
+ }
+@@ -1113,16 +1100,16 @@ template <chip CHIP>
+ static void
+ write_emulated_texel_buffer_descriptor_addr(
+-   uint32_t *dst, const VkDescriptorAddressInfoEXT *buffer_info)
++   uint32_t *dst, VkFormat vk_format, uint64_t va, uint64_t range)
+ {
+-   if (!buffer_info || buffer_info->address == 0) {
++   if (!va) {
+       memset(dst, 0, FDL6_TEX_CONST_DWORDS * sizeof(uint32_t));
+       return;
+    }
+ 
+-   enum pipe_format format = vk_format_to_pipe_format(buffer_info->format);
++   enum pipe_format format = vk_format_to_pipe_format(vk_format);
+    uint32_t blocksize_B = util_format_get_blocksize(format);
+-   uint32_t elements = blocksize_B ? (buffer_info->range / blocksize_B) : 0;
++   uint32_t elements = blocksize_B ? (range / blocksize_B) : 0;
+    write_emulated_texel_buffer_descriptor_common<CHIP>(
+-      dst, format, buffer_info->address, elements);
++      dst, format, va, elements);
+ }
+ 
+@@ -1173,8 +1160,7 @@ buffer_info_to_address(const VkDescriptorBufferInfo *buffer_info)
+ 
+ template <chip CHIP>
+-static void
+-write_buffer_descriptor_addr(const struct tu_device *device,
+-                             uint32_t *dst,
+-                             const VkDescriptorAddressInfoEXT *buffer_info)
++void
++tu_write_buffer_descriptor_addr(const struct tu_device *device,
++                                uint32_t *dst, uint64_t va, uint64_t range)
+ {
+    const struct fd_dev_info *info = device->physical_device->info;
+@@ -1196,5 +1182,5 @@ write_buffer_descriptor_addr(const struct tu_device *device,
+    memset(dst, 0, num_descriptors * FDL6_TEX_CONST_DWORDS * sizeof(uint32_t));
+ 
+-   if (!buffer_info || buffer_info->address == 0)
++   if (!va)
+       return;
+ 
+@@ -1203,7 +1189,4 @@ write_buffer_descriptor_addr(const struct tu_device *device,
+       FDL_SSBO_EMULATION_ENABLED : FDL_SSBO_EMULATION_DISABLED;
+ 
+-   uint64_t va = buffer_info->address;
+-   uint32_t range = buffer_info->range;
+-
+    if (info->props.storage_16bit) {
+       fdl6_buffer_view_init<CHIP>(dst, PIPE_FORMAT_R16_UINT, tu_swiz(X, Y, Z, W), va, range, 1, ssbo_emulation_mode);
+@@ -1219,5 +1202,6 @@ write_buffer_descriptor_addr(const struct tu_device *device,
+    }
+ 
+-   if (info->props.storage_8bit) {
++   if (info->props.storage_8bit &&
++       !device->physical_device->instance->drirc.misc.enable_64byte_ssbo) {
+       fdl6_buffer_view_init<CHIP>(dst, PIPE_FORMAT_R8_UINT, tu_swiz(X, Y, Z, W), va, range, 1, ssbo_emulation_mode);
+       dst += FDL6_TEX_CONST_DWORDS;
+@@ -1232,21 +1216,14 @@ write_buffer_descriptor(const struct tu_device *device,
+ {
+    VkDescriptorAddressInfoEXT addr = buffer_info_to_address(buffer_info);
+-   write_buffer_descriptor_addr<CHIP>(device, dst, &addr);
++   tu_write_buffer_descriptor_addr<CHIP>(device, dst, addr.address, addr.range);
+ }
+ 
+ static void
+-write_ubo_descriptor_addr(uint32_t *dst,
+-                          const VkDescriptorAddressInfoEXT *buffer_info)
++write_ubo_descriptor_addr(uint32_t *dst, uint64_t va, uint64_t range)
+ {
+-   if (!buffer_info) {
+-      dst[0] = dst[1] = 0;
+-      return;
+-   }
+-
+-   uint64_t va = buffer_info->address;
+    /* The HW range is in vec4 units */
+-   uint32_t range = va ? DIV_ROUND_UP(buffer_info->range, 16) : 0;
++   uint32_t hw_range = va ? DIV_ROUND_UP(range, 16) : 0;
+    dst[0] = A6XX_UBO_0_BASE_LO(va);
+-   dst[1] = A6XX_UBO_1_BASE_HI(va >> 32) | A6XX_UBO_1_SIZE(range);
++   dst[1] = A6XX_UBO_1_BASE_HI(va >> 32) | A6XX_UBO_1_SIZE(hw_range);
+ 
+    for (unsigned i = 2; i < FDL6_TEX_CONST_DWORDS; i++)
+@@ -1258,5 +1235,5 @@ write_ubo_descriptor(uint32_t *dst, const VkDescriptorBufferInfo *buffer_info)
+ {
+    VkDescriptorAddressInfoEXT addr = buffer_info_to_address(buffer_info);
+-   write_ubo_descriptor_addr(dst, &addr);
++   write_ubo_descriptor_addr(dst, addr.address, addr.range);
+ }
+ 
+@@ -1298,4 +1275,15 @@ sampler_has_subsampled_bit(const struct tu_descriptor_update_template_sampler *s
+ }
+ 
++static void
++write_subsampled_metadata(uint32_t *dst, const struct tu_image_view *iview)
++{
++   uint64_t va = iview->image->iova +
++      iview->image->subsampled_metadata_offset +
++      iview->vk.base_array_layer * sizeof(struct tu_subsampled_metadata);
++   uint64_t range =
++      iview->vk.layer_count * sizeof(struct tu_subsampled_metadata);
++   write_ubo_descriptor_addr(dst, va, range);
++}
++
+ static void
+ write_combined_image_sampler_descriptor(uint32_t *dst,
+@@ -1317,12 +1305,5 @@ write_combined_image_sampler_descriptor(uint32_t *dst,
+    if (immutable_sampler_has_subsampled_bit) {
+       VK_FROM_HANDLE(tu_image_view, iview, image_info->imageView);
+-      VkDescriptorAddressInfoEXT info = {
+-         .address = iview->image->iova +
+-            iview->image->subsampled_metadata_offset +
+-            iview->vk.base_array_layer * sizeof(struct tu_subsampled_metadata),
+-         .range =
+-            iview->vk.layer_count * sizeof(struct tu_subsampled_metadata),
+-      };
+-      write_ubo_descriptor_addr(dst + 2 * FDL6_TEX_CONST_DWORDS, &info);
++      write_subsampled_metadata(dst + 2 * FDL6_TEX_CONST_DWORDS, iview);
+    }
+ }
+@@ -1377,20 +1358,38 @@ tu_GetDescriptorEXT(
+ 
+    switch (pDescriptorInfo->type) {
+-   case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER:
+-      write_ubo_descriptor_addr(dest, pDescriptorInfo->data.pUniformBuffer);
++   case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER: {
++      uint64_t va = pDescriptorInfo->data.pUniformBuffer ?
++         pDescriptorInfo->data.pUniformBuffer->address : 0;
++      uint64_t range = pDescriptorInfo->data.pUniformBuffer ?
++         pDescriptorInfo->data.pUniformBuffer->range : 0;
++      write_ubo_descriptor_addr(dest, va, range);
+       break;
+-   case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER:
+-      write_buffer_descriptor_addr<CHIP>(device, dest, pDescriptorInfo->data.pStorageBuffer);
++   }
++   case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER: {
++      uint64_t va = pDescriptorInfo->data.pStorageBuffer ?
++         pDescriptorInfo->data.pStorageBuffer->address : 0;
++      uint64_t range = pDescriptorInfo->data.pStorageBuffer ?
++         pDescriptorInfo->data.pStorageBuffer->range : 0;
++      tu_write_buffer_descriptor_addr<CHIP>(device, dest, va, range);
+       break;
++   }
+    case VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER:
+-   case VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER:
++   case VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER: {
++      uint64_t va = pDescriptorInfo->data.pUniformTexelBuffer ?
++         pDescriptorInfo->data.pUniformTexelBuffer->address : 0;
++      uint64_t range = pDescriptorInfo->data.pUniformTexelBuffer ?
++         pDescriptorInfo->data.pUniformTexelBuffer->range : 0;
++      VkFormat format = pDescriptorInfo->data.pUniformTexelBuffer ?
++         pDescriptorInfo->data.pUniformTexelBuffer->format :
++         VK_FORMAT_UNDEFINED;
+       if (device->physical_device->compiler_options.enable_texel_buffer_emulation) {
+          write_emulated_texel_buffer_descriptor_addr<CHIP>(
+-            dest, pDescriptorInfo->data.pUniformTexelBuffer);
++            dest, format, va, range);
+       } else {
+          write_texel_buffer_descriptor_addr<CHIP>(
+-            dest, pDescriptorInfo->data.pUniformTexelBuffer);
++            dest, format, va, range);
+       }
+       break;
++   }
+    case VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE:
+       write_image_descriptor(dest, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
+@@ -1432,4 +1431,124 @@ tu_GetDescriptorEXT(
+ TU_GENX(tu_GetDescriptorEXT);
+ 
++template <chip CHIP>
++VKAPI_ATTR VkResult VKAPI_CALL
++tu_WriteSamplerDescriptorsEXT(
++    VkDevice                                _device,
++    uint32_t                                samplerCount,
++    const VkSamplerCreateInfo*              pSamplers,
++    const VkHostAddressRangeEXT*            pDescriptors)
++{
++   VK_FROM_HANDLE(tu_device, device, _device);
++
++   for (uint32_t i = 0; i < samplerCount; i++) {
++      uint32_t border_color_index = 0;
++
++      struct vk_sampler_state state;
++      vk_sampler_state_init(&state, &pSamplers[i]);
++
++      if (vk_border_color_is_custom(state.border_color)) {
++         const VkSamplerCustomBorderColorIndexCreateInfoEXT *border_color_info =
++            vk_find_struct_const(pSamplers[i].pNext,
++                                 SAMPLER_CUSTOM_BORDER_COLOR_INDEX_CREATE_INFO_EXT);
++         border_color_index = border_color_info->index;
++      }
++
++      tu_get_sampler_descriptor<CHIP>(device, &state, border_color_index,
++                                      (uint32_t *)pDescriptors[i].address);
++   }
++
++   return VK_SUCCESS;
++}
++TU_GENX(tu_WriteSamplerDescriptorsEXT);
++
++template <chip CHIP>
++VKAPI_ATTR VkResult VKAPI_CALL
++tu_WriteResourceDescriptorsEXT(
++    VkDevice                                _device,
++    uint32_t                                resourceCount,
++    const VkResourceDescriptorInfoEXT*      pResources,
++    const VkHostAddressRangeEXT*            pDescriptors)
++{
++   VK_FROM_HANDLE(tu_device, device, _device);
++
++   for (uint32_t i = 0; i < resourceCount; i++) {
++      uint32_t *dest = (uint32_t *)pDescriptors[i].address;
++      switch (pResources[i].type) {
++      case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER:
++      case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER:
++      case VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR: {
++         uint64_t va = pResources[i].data.pAddressRange ?
++            pResources[i].data.pAddressRange->address : 0;
++         uint64_t range = pResources[i].data.pAddressRange ?
++            pResources[i].data.pAddressRange->size : 0;
++
++         if (pResources[i].type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER) {
++            write_ubo_descriptor_addr(dest, va, range);
++         } else if (pResources[i].type == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER) {
++            tu_write_buffer_descriptor_addr<CHIP>(device, dest, va, range);
++         } else {
++            uint32_t max_texel_elements = device->physical_device->info->props.max_texel_buffer_range_elements;
++            if (va == 0) {
++               write_accel_struct<CHIP>(dest, device->null_accel_struct_bo->iova, max_texel_elements);
++            } else {
++               write_accel_struct<CHIP>(dest, va, max_texel_elements);
++            }
++         }
++
++         break;
++      }
++      case VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER:
++      case VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER: {
++         uint64_t va = pResources[i].data.pTexelBuffer ?
++            pResources[i].data.pTexelBuffer->addressRange.address : 0;
++         uint64_t range = pResources[i].data.pTexelBuffer ?
++            pResources[i].data.pTexelBuffer->addressRange.size : 0;
++         VkFormat format = pResources[i].data.pTexelBuffer ?
++            pResources[i].data.pTexelBuffer->format : VK_FORMAT_UNDEFINED;
++         if (device->physical_device->compiler_options.enable_texel_buffer_emulation) {
++            write_emulated_texel_buffer_descriptor_addr<CHIP>(
++               dest, format, va, range);
++         } else {
++            write_texel_buffer_descriptor_addr<CHIP>(
++               dest, format, va, range);
++         }
++         break;
++      }
++      case VK_DESCRIPTOR_TYPE_SAMPLE_WEIGHT_IMAGE_QCOM:
++      case VK_DESCRIPTOR_TYPE_BLOCK_MATCH_IMAGE_QCOM:
++      case VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE:
++      case VK_DESCRIPTOR_TYPE_STORAGE_IMAGE:
++      case VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT: {
++         if (!pResources[i].data.pImage) {
++            memset((void *)dest, 0, FDL6_TEX_CONST_DWORDS * sizeof(uint32_t));
++         } else {
++            struct tu_image_view iview = {};
++            tu_image_view_init(device, &iview, pResources[i].data.pImage->pView);
++            if (pResources[i].type == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE) {
++               memcpy((void *)dest, iview.view.storage_descriptor,
++                      FDL6_TEX_CONST_DWORDS * sizeof(uint32_t));
++            } else {
++               memcpy((void *)dest, iview.view.descriptor,
++                      FDL6_TEX_CONST_DWORDS * sizeof(uint32_t));
++            }
++
++            if (pResources[i].type == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE &&
++                (iview.image->vk.create_flags &
++                 VK_IMAGE_CREATE_SUBSAMPLED_BIT_EXT)) {
++               write_subsampled_metadata(dest + FDL6_TEX_CONST_DWORDS, &iview);
++            }
++         }
++         break;
++      }
++      default:
++         UNREACHABLE("unimplemented descriptor type");
++         break;
++      }
++   }
++
++   return VK_SUCCESS;
++}
++TU_GENX(tu_WriteResourceDescriptorsEXT);
++
+ template <chip CHIP>
+ void
+diff --git a/src/freedreno/vulkan/tu_descriptor_set.h b/src/freedreno/vulkan/tu_descriptor_set.h
+index ecbb98b2..50ba1cba 100644
+--- a/src/freedreno/vulkan/tu_descriptor_set.h
++++ b/src/freedreno/vulkan/tu_descriptor_set.h
+@@ -114,5 +114,4 @@ struct tu_pipeline_layout
+ 
+    uint32_t num_sets;
+-   uint32_t push_constant_size;
+ 
+    uint32_t num_api_sets;
+@@ -602,3 +601,8 @@ tu_desc_set_ubwc(uint32_t *desc, uint64_t addr)
+ }
+ 
++template <chip CHIP>
++void
++tu_write_buffer_descriptor_addr(const struct tu_device *device,
++                                uint32_t *dst, uint64_t va, uint64_t range);
++
+ #endif /* TU_DESCRIPTOR_SET_H */
+diff --git a/src/freedreno/vulkan/tu_device.cc b/src/freedreno/vulkan/tu_device.cc
+index 0e07a366..ed1a40db 100644
+--- a/src/freedreno/vulkan/tu_device.cc
++++ b/src/freedreno/vulkan/tu_device.cc
+@@ -51,4 +51,5 @@
+ #include "tu_queue.h"
+ #include "tu_rmv.h"
++#include "tu_sampler.h"
+ #include "tu_tracepoints.h"
+ #include "tu_wsi.h"
+@@ -312,4 +313,5 @@ get_device_extensions(const struct tu_physical_device *device,
+       .KHR_shader_subgroup_uniform_control_flow = true,
+       .KHR_shader_terminate_invocation = true,
++      .KHR_shader_untyped_pointers = true,
+       .KHR_spirv_1_4 = true,
+       .KHR_storage_buffer_storage_class = true,
+@@ -345,4 +347,5 @@ get_device_extensions(const struct tu_physical_device *device,
+       .EXT_depth_clip_enable = true,
+       .EXT_descriptor_buffer = true,
++      .EXT_descriptor_heap = TU_EXPERIMENTAL(DESCRIPTOR_HEAP),
+       .EXT_descriptor_indexing = true,
+       .EXT_device_address_binding_report = true,
+@@ -978,4 +981,11 @@ tu_get_features(struct tu_physical_device *pdevice,
+    /* VALVE_buffer_device_address_allocation_alignment */
+    features->bufferDeviceAddressAllocationAlignment = true;
++
++   /* VK_KHR_shader_untyped_pointers */
++   features->shaderUntypedPointers = true;
++
++   /* VK_EXT_descriptor_heap */
++   features->descriptorHeap = true;
++   features->descriptorHeapCaptureReplay = pdevice->has_set_iova;
+ }
+ 
+@@ -1685,4 +1695,30 @@ tu_get_properties(struct tu_physical_device *pdevice,
+     */
+    props->maxBufferDeviceAddressAllocationAlignment = 1 << 20;
++
++   /* VK_EXT_descriptor_heap */
++   props->samplerHeapAlignment = 64;
++   props->resourceHeapAlignment = 64;
++   props->maxSamplerHeapSize = MAX_SET_SIZE;
++   /* Resource data is read with an SSBO, so limit to the SSBO max range. This
++    * is just large enough on a6xx/a7xx and plenty large enough on a8xx.
++    */
++   props->maxResourceHeapSize =
++      pdevice->info->props.max_storage_buffer_range_bytes;
++   /* We don't use reserved sampler/resource space. */
++   props->minSamplerHeapReservedRange = 0;
++   props->minSamplerHeapReservedRangeWithEmbedded = 0;
++   props->minResourceHeapReservedRange = 0;
++   props->samplerDescriptorSize = A6XX_TEX_SAMP_DWORDS * sizeof(uint32_t);
++   props->imageDescriptorSize = FDL6_TEX_CONST_DWORDS * sizeof(uint32_t);
++   props->bufferDescriptorSize = props->storageBufferDescriptorSize;
++   props->samplerDescriptorAlignment = props->samplerDescriptorSize;
++   props->imageDescriptorAlignment = 64;
++   props->bufferDescriptorAlignment = 64;
++   props->maxPushDataSize = MAX_PUSH_CONSTANTS_SIZE;
++   props->imageCaptureReplayOpaqueDataSize = sizeof(uint64_t);
++   props->maxDescriptorHeapEmbeddedSamplers = TU_MAX_EMBEDDED_SAMPLERS;
++   props->samplerYcbcrConversionCount = 1;
++   props->sparseDescriptorHeaps = true; /* sure, why not? */
++   props->protectedDescriptorHeaps = false;
+ }
+ 
+@@ -3139,5 +3175,5 @@ tu_CreateDevice(VkPhysicalDevice physicalDevice,
+ 
+    if (device->vk.enabled_features.customBorderColors)
+-      global_size += TU_BORDER_COLOR_COUNT * sizeof(struct bcolor_entry);
++      global_size += TU_BORDER_COLOR_COUNT * 2 * sizeof(struct bcolor_entry);
+ 
+    tu_bo_suballocator_init(
+@@ -3200,4 +3236,12 @@ tu_CreateDevice(VkPhysicalDevice physicalDevice,
+    }
+ 
++   if (device->vk.enabled_features.descriptorHeap) {
++      result = tu_embedded_sampler_heap_init(device);
++      if (result != VK_SUCCESS) {
++         vk_startup_errorf(device->instance, result, "embedded samplers");
++         goto fail_embedded_samplers;
++      }
++   }
++
+    global->predicate = 0;
+    global->vtx_stats_query_not_running = 1;
+@@ -3376,4 +3420,7 @@ fail_pipeline_cache:
+    tu_destroy_dynamic_rendering(device);
+ fail_dynamic_rendering:
++   if (device->vk.enabled_features.descriptorHeap)
++      tu_embedded_sampler_heap_finish(device);
++fail_embedded_samplers:
+    tu_destroy_empty_shaders(device);
+ fail_empty_shaders:
+@@ -3482,4 +3529,7 @@ tu_DestroyDevice(VkDevice _device, const VkAllocationCallbacks *pAllocator)
+    tu_bo_finish(device, device->global_bo);
+ 
++   if (device->vk.enabled_features.descriptorHeap)
++      tu_embedded_sampler_heap_finish(device);
++
+    if (device->vis_stream_bo)
+       tu_bo_finish(device, device->vis_stream_bo);
+@@ -5016,2 +5066,38 @@ tu_SetDebugUtilsObjectNameEXT(
+    return result;
+ }
++
++VKAPI_ATTR VkDeviceSize VKAPI_CALL
++tu_GetPhysicalDeviceDescriptorSizeEXT(VkPhysicalDevice physicalDevice,
++                                      VkDescriptorType descriptorType)
++{
++   VK_FROM_HANDLE(tu_physical_device, pdev, physicalDevice);
++
++   switch (descriptorType) {
++   case VK_DESCRIPTOR_TYPE_SAMPLER:
++      return pdev->vk.properties.samplerDescriptorSize;
++   case VK_DESCRIPTOR_TYPE_SAMPLE_WEIGHT_IMAGE_QCOM:
++   case VK_DESCRIPTOR_TYPE_BLOCK_MATCH_IMAGE_QCOM:
++   case VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE:
++   case VK_DESCRIPTOR_TYPE_STORAGE_IMAGE:
++   case VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT:
++      return pdev->vk.properties.imageDescriptorSize;
++   case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER:
++      /* If 8-bit accesses are not used, and isam.v is supported so that
++       * 16-bit accesses do not use a separate descriptor, we can make the
++       * storage buffer descriptor be the same size as the texel buffer
++       * descriptor, i.e. 64 bytes since we won't use the second descriptor.
++       * vkd3d-proton hits this path.
++       */
++      if (!pdev->info->props.has_isam_v ||
++          !pdev->instance->drirc.misc.enable_64byte_ssbo)
++         return pdev->vk.properties.bufferDescriptorSize;
++      FALLTHROUGH;
++   case VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER:
++   case VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER:
++   case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER:
++   case VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR:
++      return FDL6_TEX_CONST_DWORDS * sizeof(uint32_t);
++   default:
++      return 0;
++   }
++}
+diff --git a/src/freedreno/vulkan/tu_device.h b/src/freedreno/vulkan/tu_device.h
+index 857c749b..4ad3c1c6 100644
+--- a/src/freedreno/vulkan/tu_device.h
++++ b/src/freedreno/vulkan/tu_device.h
+@@ -394,4 +394,10 @@ struct tu_device
+    mtx_t mutex;
+ 
++   struct tu_bo *embedded_sampler_bo;
++   struct set *embedded_sampler_ht;
++   struct list_head free_embedded_samplers;
++   unsigned embedded_sampler_count;
++   mtx_t embedded_sampler_mutex;
++
+    mtx_t vma_mutex;
+    struct util_vma_heap vma;
+diff --git a/src/freedreno/vulkan/tu_drirc_gen.py b/src/freedreno/vulkan/tu_drirc_gen.py
+index ba7b7b20..f659496c 100644
+--- a/src/freedreno/vulkan/tu_drirc_gen.py
++++ b/src/freedreno/vulkan/tu_drirc_gen.py
+@@ -94,4 +94,7 @@ def declare_options():
+           "Enable software emulation of float32 denorms, which is required for D3D12 SM6.2 support but is not encouraged for native Vulkan apps",
+           c_name="enable_softfloat32"),
++        B("tu_enable_64byte_ssbo", False,
++          "Enable 64-byte SSBO descriptors when 8-bit accesses are known not to occur",
++          c_name="enable_64byte_ssbo"),
+         B("tu_emulate_alpha_to_coverage", False,
+           "Enable emulation of alpha-to-coverage in the shader, which provides improved visual quality for many games at the cost of some performance",
+diff --git a/src/freedreno/vulkan/tu_embedded_sampler_heap.cc b/src/freedreno/vulkan/tu_embedded_sampler_heap.cc
+new file mode 100644
+index 00000000..1b102aa7
+--- /dev/null
++++ b/src/freedreno/vulkan/tu_embedded_sampler_heap.cc
+@@ -0,0 +1,154 @@
++/*
++ * Copyright © 2026 Valve Corporation
++ * SPDX-License-Identifier: MIT
++ */
++
++#include "tu_device.h"
++#include "tu_sampler.h"
++
++static uint32_t
++tu_embedded_sampler_hash(const void *_s)
++{
++   const struct tu_embedded_sampler *s =
++      (const struct tu_embedded_sampler *)_s;
++   return _mesa_hash_data(&s->descriptor, sizeof(s->descriptor));
++}
++
++static bool
++tu_embedded_sampler_equals(const void *_a, const void *_b)
++{
++   const struct tu_embedded_sampler *a =
++      (const struct tu_embedded_sampler *)_a;
++   const struct tu_embedded_sampler *b =
++      (const struct tu_embedded_sampler *)_b;
++   return !memcmp(&a->descriptor, &b->descriptor, sizeof(a->descriptor));
++}
++
++VkResult
++tu_embedded_sampler_heap_init(struct tu_device *dev)
++{
++   VkResult result = tu_bo_init_new(
++      dev, NULL, &dev->embedded_sampler_bo, 
++      TU_MAX_EMBEDDED_SAMPLERS * A6XX_TEX_SAMP_DWORDS * sizeof(uint32_t),
++      (enum tu_bo_alloc_flags) (TU_BO_ALLOC_ALLOW_DUMP |
++                                TU_BO_ALLOC_INTERNAL_RESOURCE |
++                                TU_BO_ALLOC_GPU_READ_ONLY),
++      "embedded sampler heap");
++
++   if (result != VK_SUCCESS)
++      return result;
++
++   result = tu_bo_map(dev, dev->embedded_sampler_bo, NULL);
++   if (result != VK_SUCCESS) {
++      tu_bo_finish(dev, dev->embedded_sampler_bo);
++      return result;
++   }
++
++   dev->embedded_sampler_ht =
++      _mesa_set_create(NULL, tu_embedded_sampler_hash,
++                       tu_embedded_sampler_equals);
++   list_inithead(&dev->free_embedded_samplers);
++   mtx_init(&dev->embedded_sampler_mutex, mtx_plain);
++
++   return VK_SUCCESS;
++}
++
++void
++tu_embedded_sampler_heap_finish(struct tu_device *dev)
++{
++   mtx_destroy(&dev->embedded_sampler_mutex);
++
++   assert(dev->embedded_sampler_ht->entries == 0);
++   _mesa_set_destroy(dev->embedded_sampler_ht, NULL);
++
++   list_for_each_entry_safe (struct tu_embedded_sampler, samp,
++                             &dev->free_embedded_samplers, free_link) {
++      vk_free(&dev->vk.alloc, samp);
++   }
++
++   tu_bo_finish(dev, dev->embedded_sampler_bo);
++}
++
++static VkResult
++tu_embedded_sampler_heap_get_locked(struct tu_device *dev,
++                                    const uint32_t *descriptor,
++                                    struct tu_embedded_sampler **samp_out)
++{
++   struct tu_embedded_sampler key;
++   memcpy(key.descriptor, descriptor, sizeof(key.descriptor));
++
++   struct set_entry *entry =
++      _mesa_set_search(dev->embedded_sampler_ht, &key);
++   if (entry != NULL) {
++      *samp_out =
++         tu_embedded_sampler_ref((struct tu_embedded_sampler *)entry->key);
++      return VK_SUCCESS;
++   }
++
++   struct tu_embedded_sampler *samp;
++   if (!list_is_empty(&dev->free_embedded_samplers)) {
++      samp = list_first_entry(&dev->free_embedded_samplers,
++                              struct tu_embedded_sampler, free_link);
++      assert(samp->refcnt == 0);
++      list_del(&samp->free_link);
++   } else {
++      samp = (struct tu_embedded_sampler *)
++         vk_zalloc(&dev->vk.alloc, sizeof(struct tu_embedded_sampler),
++                   alignof(struct tu_embedded_sampler),
++                   VK_SYSTEM_ALLOCATION_SCOPE_DEVICE);
++      if (samp == NULL)
++         return vk_error(dev, VK_ERROR_OUT_OF_HOST_MEMORY);
++      samp->index = dev->embedded_sampler_count++;
++      assert(samp->index < TU_MAX_EMBEDDED_SAMPLERS);
++   }
++
++   memcpy(samp->descriptor, descriptor, sizeof(samp->descriptor));
++   char *map = (char *)dev->embedded_sampler_bo->map +
++      samp->index * sizeof(samp->descriptor);
++   memcpy(map, descriptor, sizeof(samp->descriptor));
++
++   *samp_out = tu_embedded_sampler_ref(samp);
++   return VK_SUCCESS;
++}
++
++VkResult
++tu_embedded_sampler_heap_get(struct tu_device *dev,
++                             const uint32_t *descriptor,
++                             struct tu_embedded_sampler **samp_out)
++{
++   VkResult result;
++
++   mtx_lock(&dev->embedded_sampler_mutex);
++   result = tu_embedded_sampler_heap_get_locked(dev, descriptor, samp_out);
++   mtx_unlock(&dev->embedded_sampler_mutex);
++
++   return result;
++}
++
++static void
++tu_embedded_sampler_heap_put_locked(struct tu_device *dev,
++                                    struct tu_embedded_sampler *samp)
++{
++   if (!p_atomic_dec_zero(&samp->refcnt))
++      return;
++
++   _mesa_set_remove_key(dev->embedded_sampler_ht, samp);
++
++   memset(samp->descriptor, 0, sizeof(samp->descriptor));
++   char *map = (char *)dev->embedded_sampler_bo->map +
++      samp->index * sizeof(samp->descriptor);
++   memset(map, 0, sizeof(samp->descriptor));
++   list_addtail(&samp->free_link, &dev->free_embedded_samplers);
++}
++
++void
++tu_embedded_sampler_heap_put(struct tu_device *dev,
++                             struct tu_embedded_sampler *samp)
++{
++   if (p_atomic_dec_not_one(&samp->refcnt))
++      return;
++
++   mtx_lock(&dev->embedded_sampler_mutex);
++   tu_embedded_sampler_heap_put_locked(dev, samp);
++   mtx_unlock(&dev->embedded_sampler_mutex);
++}
+diff --git a/src/freedreno/vulkan/tu_formats.cc b/src/freedreno/vulkan/tu_formats.cc
+index 4417f8b3..0acb15ba 100644
+--- a/src/freedreno/vulkan/tu_formats.cc
++++ b/src/freedreno/vulkan/tu_formats.cc
+@@ -814,4 +814,5 @@ tu_GetPhysicalDeviceImageFormatProperties2(
+    VkHostImageCopyDevicePerformanceQueryEXT *hic_props = NULL;
+    VkImageCompressionPropertiesEXT *compression_props = NULL;
++   VkSubsampledImageFormatPropertiesEXT *subsampled_props = NULL;
+    VkResult result;
+ 
+@@ -866,4 +867,7 @@ tu_GetPhysicalDeviceImageFormatProperties2(
+          compression_props = static_cast<VkImageCompressionPropertiesEXT *>(s);
+          break;
++      case VK_STRUCTURE_TYPE_SUBSAMPLED_IMAGE_FORMAT_PROPERTIES_EXT:
++         subsampled_props = (VkSubsampledImageFormatPropertiesEXT *) s;
++         break;
+       default:
+          break;
+@@ -982,4 +986,8 @@ tu_GetPhysicalDeviceImageFormatProperties2(
+    }
+ 
++   if (subsampled_props) {
++      subsampled_props->subsampledImageDescriptorCount = 2;
++   }
++
+    return VK_SUCCESS;
+ 
+diff --git a/src/freedreno/vulkan/tu_image.cc b/src/freedreno/vulkan/tu_image.cc
+index 4ea6539e..d557d0fb 100644
+--- a/src/freedreno/vulkan/tu_image.cc
++++ b/src/freedreno/vulkan/tu_image.cc
+@@ -1079,4 +1079,12 @@ tu_CreateImage(VkDevice _device,
+       }
+ 
++      const VkOpaqueCaptureDataCreateInfoEXT *replay_info_2 =
++         vk_find_struct_const(pCreateInfo->pNext,
++                              OPAQUE_CAPTURE_DATA_CREATE_INFO_EXT);
++      if (replay_info_2 && replay_info_2->pData) {
++         flags |= TU_SPARSE_VMA_REPLAYABLE;
++         memcpy(&client_address, replay_info_2->pData->address, sizeof(client_address));
++      }
++
+       result = tu_sparse_vma_init(device, &image->vk.base, &image->vma,
+                                   &image->iova, flags, image->total_size, 0,
+@@ -1651,4 +1659,24 @@ tu_GetImageOpaqueCaptureDescriptorDataEXT(VkDevice device,
+ }
+ 
++VKAPI_ATTR VkResult VKAPI_CALL
++tu_GetImageOpaqueCaptureDataEXT(VkDevice device, uint32_t imageCount, const VkImage *pImages,
++                                VkHostAddressRangeEXT *pDatas)
++{
++   for (uint32_t i = 0; i < imageCount; i++) {
++      VK_FROM_HANDLE(tu_image, image, pImages[i]);
++
++      if (image->vk.create_flags & VK_IMAGE_CREATE_SPARSE_BINDING_BIT) {
++         /* Save the image iova so that when replaying sparse images have a
++          * consistent iova and therefore consistent descriptor contents.
++          */
++         memcpy(pDatas[i].address, &image->iova, sizeof(image->iova));
++      } else {
++         memset(pDatas[i].address, 0, sizeof(image->iova));
++      }
++   }
++
++   return VK_SUCCESS;
++}
++
+ /* The native macrotile size is 4K, and the page size is also 4K, so the
+  * most natural thing would be to expose 4K tiles. But that isn't compatible
+diff --git a/src/freedreno/vulkan/tu_nir_lower_ray_query.cc b/src/freedreno/vulkan/tu_nir_lower_ray_query.cc
+index d03a9670..44ee991c 100644
+--- a/src/freedreno/vulkan/tu_nir_lower_ray_query.cc
++++ b/src/freedreno/vulkan/tu_nir_lower_ray_query.cc
+@@ -169,7 +169,12 @@ static nir_def *
+ get_rq_initialize_uav_index(nir_intrinsic_instr *intr, struct rq_var *var)
+ {
+-   if (nir_src_is_intrinsic(intr->src[1]) &&
+-       nir_def_as_intrinsic(intr->src[1].ssa)->intrinsic ==
+-       nir_intrinsic_load_vulkan_descriptor) {
++   if (!nir_src_is_intrinsic(intr->src[1]))
++      return NULL;
++
++   nir_intrinsic_instr *src_intr =
++      nir_def_as_intrinsic(intr->src[1].ssa);
++
++   if (src_intr->intrinsic == nir_intrinsic_load_vulkan_descriptor ||
++       src_intr->intrinsic == nir_intrinsic_load_heap_descriptor) {
+       return intr->src[1].ssa;
+    } else {
+diff --git a/src/freedreno/vulkan/tu_pipeline.cc b/src/freedreno/vulkan/tu_pipeline.cc
+index 88f0a6f1..f1079c28 100644
+--- a/src/freedreno/vulkan/tu_pipeline.cc
++++ b/src/freedreno/vulkan/tu_pipeline.cc
+@@ -21,4 +21,5 @@
+ #include "vk_render_pass.h"
+ #include "vk_util.h"
++#include "vk_nir_lower_descriptor_heaps.h"
+ 
+ #include "common/freedreno_guardband.h"
+@@ -63,4 +64,7 @@ tu6_load_state_size(struct tu_pipeline *pipeline,
+                     struct tu_pipeline_layout *layout)
+ {
++   if (!layout)
++      return 0;
++
+    const unsigned load_state_size = 4;
+    unsigned size = 0;
+@@ -332,8 +336,8 @@ tu_blend_state_is_dual_src(const struct vk_color_blend_state *cb)
+ 
+ enum ir3_push_consts_type
+-tu_push_consts_type(const struct tu_pipeline_layout *layout,
++tu_push_consts_type(const struct tu_push_constant_range *range,
+                     const struct ir3_compiler *compiler)
+ {
+-   if (!layout->push_constant_size)
++   if (!range->dwords)
+       return IR3_PUSH_CONSTS_NONE;
+ 
+@@ -341,5 +345,5 @@ tu_push_consts_type(const struct tu_pipeline_layout *layout,
+       return IR3_PUSH_CONSTS_PER_STAGE;
+ 
+-   if (tu6_shared_constants_enable(layout, compiler)) {
++   if (tu6_shared_constants_enable(range, compiler)) {
+       return IR3_PUSH_CONSTS_SHARED;
+    } else {
+@@ -1858,4 +1862,6 @@ tu_pipeline_builder_compile_shaders(struct tu_pipeline_builder *builder,
+          if (builder->create_flags & VK_PIPELINE_CREATE_2_VIEW_INDEX_FROM_DEVICE_INDEX_BIT_KHR)
+             keys[stage].lower_view_index_to_device_index = true;
++         if (builder->create_flags & VK_PIPELINE_CREATE_2_DESCRIPTOR_HEAP_BIT_EXT)
++            keys[stage].descriptor_heap = true;
+       }
+    }
+@@ -2352,6 +2358,4 @@ tu_pipeline_builder_parse_layout(struct tu_pipeline_builder *builder,
+             builder->layout.set[j].layout = library->layouts[j];
+          }
+-
+-         builder->layout.push_constant_size = library->push_constant_size;
+       }
+ 
+@@ -2371,5 +2375,4 @@ tu_pipeline_builder_parse_layout(struct tu_pipeline_builder *builder,
+             vk_descriptor_set_layout_ref(&library->layouts[i]->vk);
+       }
+-      library->push_constant_size = builder->layout.push_constant_size;
+    }
+ }
+@@ -2446,5 +2449,17 @@ tu_emit_program_state(struct tu_cs *sub_cs,
+       if (push_consts->type == IR3_PUSH_CONSTS_SHARED ||
+           push_consts->type == IR3_PUSH_CONSTS_SHARED_PREAMBLE) {
+-         prog->shared_consts = *push_consts;
++         if (prog->shared_consts.dwords != 0) {
++            /* Combine the ranges. */
++            unsigned lo = MIN2(prog->shared_consts.lo_dwords,
++                               push_consts->lo_dwords);
++            unsigned dwords =
++               MAX2(prog->shared_consts.lo_dwords +
++                    prog->shared_consts.dwords,
++                    push_consts->lo_dwords + push_consts->dwords) - lo;
++            prog->shared_consts.lo_dwords = lo;
++            prog->shared_consts.dwords = dwords;
++         } else {
++            prog->shared_consts = *push_consts;
++         }
+       }
+ 
+@@ -5106,4 +5121,5 @@ tu_compute_pipeline_create(VkDevice device,
+                                require_full_subgroups, subgroup_info,
+                                dev);
++   key.descriptor_heap = flags & VK_PIPELINE_CREATE_2_DESCRIPTOR_HEAP_BIT_EXT;
+ 
+    struct vk_pipeline_robustness_state rs;
+@@ -5144,7 +5160,9 @@ tu_compute_pipeline_create(VkDevice device,
+ 
+       struct ir3_shader_key ir3_key = {};
++      struct vk_sampler_state_array embedded_samplers = {};
+ 
+       nir_shader *nir = tu_spirv_to_nir(dev, pipeline_mem_ctx, flags,
+-                                        stage_info, &key, MESA_SHADER_COMPUTE);
++                                        stage_info, &key, &embedded_samplers,
++                                        MESA_SHADER_COMPUTE);
+ 
+       nir_initial_disasm = executable_info ?
+@@ -5153,7 +5171,8 @@ tu_compute_pipeline_create(VkDevice device,
+       struct tu_shader_info info = {};
+       tu_lower_nir(dev, nir, &key, &ir3_key, &info);
+-      result = tu_shader_create(dev, &shader, nir, &key, &info, &ir3_key,
++      result = tu_shader_create(dev, &shader, nir, &embedded_samplers, &key, &info, &ir3_key,
+                                 pipeline_blake3, sizeof(pipeline_blake3), layout,
+                                 executable_info);
++      vk_sampler_state_array_finish(&embedded_samplers);
+       if (!shader) {
+          goto fail;
+diff --git a/src/freedreno/vulkan/tu_pipeline.h b/src/freedreno/vulkan/tu_pipeline.h
+index fc36e900..58c64053 100644
+--- a/src/freedreno/vulkan/tu_pipeline.h
++++ b/src/freedreno/vulkan/tu_pipeline.h
+@@ -88,13 +88,13 @@ extern const struct vk_pipeline_cache_object_ops tu_nir_shaders_ops;
+ 
+ static bool inline
+-tu6_shared_constants_enable(const struct tu_pipeline_layout *layout,
++tu6_shared_constants_enable(const struct tu_push_constant_range *range,
+                             const struct ir3_compiler *compiler)
+ {
+-   return layout->push_constant_size > 0 &&
+-          layout->push_constant_size <= (compiler->shared_consts_size * 16);
++   return range->dwords > 0 &&
++          (range->lo_dwords + range->dwords <= compiler->shared_consts_size * 4);
+ }
+ 
+ enum ir3_push_consts_type
+-tu_push_consts_type(const struct tu_pipeline_layout *layout,
++tu_push_consts_type(const struct tu_push_constant_range *range,
+                     const struct ir3_compiler *compiler);
+ 
+@@ -268,5 +268,4 @@ struct tu_graphics_lib_pipeline {
+    uint32_t api_set_mask;
+    uint32_t slot_mask;
+-   unsigned push_constant_size;
+    bool independent_sets;
+ };
+diff --git a/src/freedreno/vulkan/tu_sampler.cc b/src/freedreno/vulkan/tu_sampler.cc
+index 2743773d..701d8476 100644
+--- a/src/freedreno/vulkan/tu_sampler.cc
++++ b/src/freedreno/vulkan/tu_sampler.cc
+@@ -14,78 +14,25 @@
+ 
+ template <chip CHIP>
+-VKAPI_ATTR VkResult VKAPI_CALL
+-tu_CreateSampler(VkDevice _device,
+-                 const VkSamplerCreateInfo *pCreateInfo,
+-                 const VkAllocationCallbacks *pAllocator,
+-                 VkSampler *pSampler)
++void
++tu_get_sampler_descriptor(struct tu_device *device,
++                          const struct vk_sampler_state *sampler,
++                          uint32_t custom_border_color_index,
++                          uint32_t *descriptor)
+ {
+-   VK_FROM_HANDLE(tu_device, device, _device);
+-   struct tu_sampler *sampler;
+-
+-   assert(pCreateInfo->sType == VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO);
+-
+-   sampler = static_cast<struct tu_sampler *>(vk_sampler_create(
+-      &device->vk, pCreateInfo, pAllocator, sizeof(*sampler)));
+-   if (!sampler)
+-      return vk_error(device, VK_ERROR_OUT_OF_HOST_MEMORY);
+-
+    bool fast_border_color_enable = false;
+    enum a6xx_fast_border_color fast_border_color = A6XX_BORDER_COLOR_0_0_0_0;
+ 
+-   const struct VkSamplerYcbcrConversionInfo *ycbcr_conversion =
+-      vk_find_struct_const(pCreateInfo->pNext,  SAMPLER_YCBCR_CONVERSION_INFO);
+-   uint32_t border_color = static_cast<unsigned>(pCreateInfo->borderColor);
+-   if (vk_border_color_is_custom(pCreateInfo->borderColor)) {
+-      uint32_t border_color_index = 0;
+-      bool replay = false;
+-
+-      const VkOpaqueCaptureDescriptorDataCreateInfoEXT *opaque_info =
+-         vk_find_struct_const(pCreateInfo->pNext,
+-                              OPAQUE_CAPTURE_DESCRIPTOR_DATA_CREATE_INFO_EXT);
+-      if (opaque_info && opaque_info->opaqueCaptureDescriptorData) {
+-         replay = true;
+-         border_color_index =
+-            *static_cast<const uint32_t *>(opaque_info->opaqueCaptureDescriptorData);
+-      }
+-
+-      mtx_lock(&device->mutex);
+-      if (replay) {
+-         if (border_color_index >= TU_BORDER_COLOR_COUNT ||
+-             !BITSET_TEST(device->custom_border_color, border_color_index)) {
+-            mtx_unlock(&device->mutex);
+-            vk_sampler_destroy(&device->vk, pAllocator, &sampler->vk);
+-            return vk_error(device, VK_ERROR_INVALID_OPAQUE_CAPTURE_ADDRESS);
+-         }
+-      } else {
+-         border_color_index = BITSET_FFS(device->custom_border_color) - 1;
+-         assert(border_color_index < TU_BORDER_COLOR_COUNT);
+-      }
+-      BITSET_CLEAR(device->custom_border_color, border_color_index);
+-      mtx_unlock(&device->mutex);
+-
+-      sampler->custom_border_color = true;
+-      sampler->border_color_index = border_color_index;
+-
+-      VkClearColorValue color = sampler->vk.border_color_value;
+-      if (sampler->vk.format == VK_FORMAT_D24_UNORM_S8_UINT &&
+-          pCreateInfo->borderColor == VK_BORDER_COLOR_INT_CUSTOM_EXT &&
+-          device->use_z24uint_s8uint) {
+-         /* When sampling stencil using the special Z24UINT_S8UINT format, the
+-          * border color is in the second component. Note: if
+-          * customBorderColorWithoutFormat is enabled, we may miss doing this
+-          * here if the format isn't specified, which is why we don't use that
+-          * format.
+-          */
+-         color.uint32[1] = color.uint32[0];
+-      }
+-
+-      tu6_pack_border_color(
+-         &device->global_bo_map->bcolor[border_color_index], &color,
+-         pCreateInfo->borderColor == VK_BORDER_COLOR_INT_CUSTOM_EXT);
+-      border_color = border_color_index + TU_BORDER_COLOR_BUILTIN;
+-   } else if (sampler->vk.format != VK_FORMAT_UNDEFINED ||
+-              device->instance->drirc.misc.enable_fast_border_color_for_undefined_formats) {
++   /* The first border colors in the table correspond to the standard Vulkan
++    * border colors.
++    */
++   uint32_t border_color = (unsigned) sampler->border_color;
++   if (vk_border_color_is_custom(sampler->border_color)) {
++      border_color = 2 * custom_border_color_index +
++         (unsigned)(sampler->border_color == VK_BORDER_COLOR_INT_CUSTOM_EXT) +
++                    TU_BORDER_COLOR_BUILTIN;
++   } else if (sampler->format != VK_FORMAT_UNDEFINED ||
++        device->instance->drirc.misc.enable_fast_border_color_for_undefined_formats) {
+       fast_border_color_enable = true;
+-      switch (pCreateInfo->borderColor) {
++      switch (sampler->border_color) {
+          case VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK:
+          case VK_BORDER_COLOR_INT_TRANSPARENT_BLACK:
+@@ -105,78 +52,75 @@ tu_CreateSampler(VkDevice _device,
+    }
+ 
+-   unsigned aniso = pCreateInfo->anisotropyEnable ?
+-      util_last_bit(MIN2(static_cast<uint32_t>(pCreateInfo->maxAnisotropy) >> 1, 8)) : 0;
+-   bool miplinear = (pCreateInfo->mipmapMode == VK_SAMPLER_MIPMAP_MODE_LINEAR);
+-   float min_lod = CLAMP(pCreateInfo->minLod, 0.0f, 4095.0f / 256.0f);
+-   float max_lod = CLAMP(pCreateInfo->maxLod, 0.0f, 4095.0f / 256.0f);
+-
+-   sampler->vk.ycbcr_conversion = ycbcr_conversion ?
+-      vk_ycbcr_conversion_from_handle(ycbcr_conversion->conversion) : NULL;
++   unsigned aniso = sampler->anisotropy_enable ?
++      util_last_bit(MIN2(static_cast<uint32_t>(sampler->max_anisotropy) >> 1, 8)) : 0;
++   bool miplinear = (sampler->mipmap_mode == VK_SAMPLER_MIPMAP_MODE_LINEAR);
++   float min_lod = CLAMP(sampler->min_lod, 0.0f, 4095.0f / 256.0f);
++   float max_lod = CLAMP(sampler->max_lod, 0.0f, 4095.0f / 256.0f);
+ 
+    if (CHIP >= A8XX) {
+-      sampler->descriptor[0] =
++      descriptor[0] =
+          COND(miplinear, A8XX_TEX_SAMP_0_MIPFILTER_LINEAR_NEAR) |
+-         A8XX_TEX_SAMP_0_XY_MAG(tu6_tex_filter(pCreateInfo->magFilter, aniso)) |
+-         A8XX_TEX_SAMP_0_XY_MIN(tu6_tex_filter(pCreateInfo->minFilter, aniso)) |
+-         A8XX_TEX_SAMP_0_WRAP_S(tu6_tex_wrap(pCreateInfo->addressModeU)) |
+-         A8XX_TEX_SAMP_0_WRAP_T(tu6_tex_wrap(pCreateInfo->addressModeV)) |
+-         A8XX_TEX_SAMP_0_WRAP_R(tu6_tex_wrap(pCreateInfo->addressModeW)) |
+-         A8XX_TEX_SAMP_0_LOD_BIAS(pCreateInfo->mipLodBias) |
++         A8XX_TEX_SAMP_0_XY_MAG(tu6_tex_filter(sampler->mag_filter, aniso)) |
++         A8XX_TEX_SAMP_0_XY_MIN(tu6_tex_filter(sampler->min_filter, aniso)) |
++         A8XX_TEX_SAMP_0_WRAP_S(tu6_tex_wrap(sampler->address_mode_u)) |
++         A8XX_TEX_SAMP_0_WRAP_T(tu6_tex_wrap(sampler->address_mode_v)) |
++         A8XX_TEX_SAMP_0_WRAP_R(tu6_tex_wrap(sampler->address_mode_w)) |
++         A8XX_TEX_SAMP_0_LOD_BIAS(sampler->mip_lod_bias) |
+          A8XX_TEX_SAMP_0_ANISO(static_cast<enum a6xx_tex_aniso>(aniso));
+ 
+-      sampler->descriptor[1] =
++      descriptor[1] =
+          A8XX_TEX_SAMP_1_MAX_LOD(max_lod) |
+          A8XX_TEX_SAMP_1_MIN_LOD(min_lod) |
+-         COND(pCreateInfo->compareEnable, A8XX_TEX_SAMP_1_COMPARE_FUNC(tu6_compare_func(pCreateInfo->compareOp))) |
+-         COND(pCreateInfo->flags & VK_SAMPLER_CREATE_NON_SEAMLESS_CUBE_MAP_BIT_EXT,
++         COND(sampler->compare_enable, A8XX_TEX_SAMP_1_COMPARE_FUNC(tu6_compare_func(sampler->compare_op))) |
++         COND(sampler->flags & VK_SAMPLER_CREATE_NON_SEAMLESS_CUBE_MAP_BIT_EXT,
+             A8XX_TEX_SAMP_1_CUBEMAPSEAMLESSFILTOFF) |
+-         COND(pCreateInfo->unnormalizedCoordinates, A8XX_TEX_SAMP_1_UNNORM_COORDS);
+-      sampler->descriptor[2] =
++         COND(sampler->unnormalized_coordinates, A8XX_TEX_SAMP_1_UNNORM_COORDS);
++      descriptor[2] =
+          A8XX_TEX_SAMP_2_BCOLOR(border_color) |
+          A8XX_TEX_SAMP_2_FASTBORDERCOLOR(fast_border_color) |
+          COND(fast_border_color_enable, A8XX_TEX_SAMP_2_FASTBORDERCOLOREN);
+-      sampler->descriptor[3] = 0;
++      descriptor[3] = 0;
+ 
+-      if (sampler->vk.reduction_mode != VK_SAMPLER_REDUCTION_MODE_WEIGHTED_AVERAGE) {
+-         sampler->descriptor[1] |= A8XX_TEX_SAMP_1_REDUCTION_MODE(
+-            tu6_reduction_mode(sampler->vk.reduction_mode));
++      if (sampler->reduction_mode != VK_SAMPLER_REDUCTION_MODE_WEIGHTED_AVERAGE) {
++         descriptor[1] |= A8XX_TEX_SAMP_1_REDUCTION_MODE(
++            tu6_reduction_mode(sampler->reduction_mode));
+       }
+ 
+-      if (sampler->vk.ycbcr_conversion &&
+-          sampler->vk.ycbcr_conversion->state.chroma_filter == VK_FILTER_LINEAR) {
+-         sampler->descriptor[1] |= A8XX_TEX_SAMP_1_CHROMA_LINEAR;
++      if (sampler->has_ycbcr_conversion &&
++          sampler->ycbcr_conversion.chroma_filter == VK_FILTER_LINEAR) {
++         descriptor[1] |= A8XX_TEX_SAMP_1_CHROMA_LINEAR;
+       }
+    } else {
+-      sampler->descriptor[0] =
++      descriptor[0] =
+          COND(miplinear, A6XX_TEX_SAMP_0_MIPFILTER_LINEAR_NEAR) |
+-         A6XX_TEX_SAMP_0_XY_MAG(tu6_tex_filter(pCreateInfo->magFilter, aniso)) |
+-         A6XX_TEX_SAMP_0_XY_MIN(tu6_tex_filter(pCreateInfo->minFilter, aniso)) |
++         A6XX_TEX_SAMP_0_XY_MAG(tu6_tex_filter(sampler->mag_filter, aniso)) |
++         A6XX_TEX_SAMP_0_XY_MIN(tu6_tex_filter(sampler->min_filter, aniso)) |
+          A6XX_TEX_SAMP_0_ANISO(static_cast<enum a6xx_tex_aniso>(aniso)) |
+-         A6XX_TEX_SAMP_0_WRAP_S(tu6_tex_wrap(pCreateInfo->addressModeU)) |
+-         A6XX_TEX_SAMP_0_WRAP_T(tu6_tex_wrap(pCreateInfo->addressModeV)) |
+-         A6XX_TEX_SAMP_0_WRAP_R(tu6_tex_wrap(pCreateInfo->addressModeW)) |
+-         A6XX_TEX_SAMP_0_LOD_BIAS(pCreateInfo->mipLodBias);
+-      sampler->descriptor[1] =
+-         COND(pCreateInfo->flags & VK_SAMPLER_CREATE_NON_SEAMLESS_CUBE_MAP_BIT_EXT,
++         A6XX_TEX_SAMP_0_WRAP_S(tu6_tex_wrap(sampler->address_mode_u)) |
++         A6XX_TEX_SAMP_0_WRAP_T(tu6_tex_wrap(sampler->address_mode_v)) |
++         A6XX_TEX_SAMP_0_WRAP_R(tu6_tex_wrap(sampler->address_mode_w)) |
++         A6XX_TEX_SAMP_0_LOD_BIAS(sampler->mip_lod_bias);
++      descriptor[1] =
++         COND(sampler->flags & VK_SAMPLER_CREATE_NON_SEAMLESS_CUBE_MAP_BIT_EXT,
+             A6XX_TEX_SAMP_1_CUBEMAPSEAMLESSFILTOFF) |
+-         COND(pCreateInfo->unnormalizedCoordinates, A6XX_TEX_SAMP_1_UNNORM_COORDS) |
++         COND(sampler->unnormalized_coordinates, A6XX_TEX_SAMP_1_UNNORM_COORDS) |
+          A6XX_TEX_SAMP_1_MIN_LOD(min_lod) |
+          A6XX_TEX_SAMP_1_MAX_LOD(max_lod) |
+-         COND(pCreateInfo->compareEnable,
+-            A6XX_TEX_SAMP_1_COMPARE_FUNC(tu6_compare_func(pCreateInfo->compareOp)));
+-      sampler->descriptor[2] =
++         COND(sampler->compare_enable,
++            A6XX_TEX_SAMP_1_COMPARE_FUNC(tu6_compare_func(sampler->compare_op)));
++      descriptor[2] =
+          A6XX_TEX_SAMP_2_BCOLOR(border_color) |
+          A6XX_TEX_SAMP_2_FASTBORDERCOLOR(fast_border_color) |
+          COND(fast_border_color_enable, A6XX_TEX_SAMP_2_FASTBORDERCOLOREN);
+-      sampler->descriptor[3] = 0;
++      descriptor[3] = 0;
+ 
+-      if (sampler->vk.reduction_mode != VK_SAMPLER_REDUCTION_MODE_WEIGHTED_AVERAGE) {
+-         sampler->descriptor[2] |= A6XX_TEX_SAMP_2_REDUCTION_MODE(
+-            tu6_reduction_mode(sampler->vk.reduction_mode));
++      if (sampler->reduction_mode != VK_SAMPLER_REDUCTION_MODE_WEIGHTED_AVERAGE) {
++         descriptor[2] |= A6XX_TEX_SAMP_2_REDUCTION_MODE(
++            tu6_reduction_mode(sampler->reduction_mode));
+       }
+ 
+-      if (sampler->vk.ycbcr_conversion &&
+-          sampler->vk.ycbcr_conversion->state.chroma_filter == VK_FILTER_LINEAR) {
+-         sampler->descriptor[2] |= A6XX_TEX_SAMP_2_CHROMA_LINEAR;
++      if (sampler->has_ycbcr_conversion &&
++          sampler->ycbcr_conversion.chroma_filter == VK_FILTER_LINEAR) {
++         descriptor[2] |= A6XX_TEX_SAMP_2_CHROMA_LINEAR;
+       }
+    }
+@@ -185,4 +129,154 @@ tu_CreateSampler(VkDevice _device,
+     * A6XX_TEX_SAMP_1_MIPFILTER_LINEAR_FAR disables mipmapping, but vk has no NONE mipfilter?
+     */
++}
++TU_GENX(tu_get_sampler_descriptor);
++
++static VkResult
++tu_register_border_color(struct tu_device *device,
++                         const VkClearColorValue *border_color,
++                         VkFormat format,
++                         bool replay,
++                         uint32_t *border_color_index)
++{
++   mtx_lock(&device->mutex);
++   if (replay) {
++      if (*border_color_index >= TU_BORDER_COLOR_COUNT ||
++          !BITSET_TEST(device->custom_border_color, *border_color_index)) {
++         mtx_unlock(&device->mutex);
++         return vk_error(device, VK_ERROR_INVALID_OPAQUE_CAPTURE_ADDRESS);
++      }
++   } else {
++      *border_color_index = BITSET_FFS(device->custom_border_color) - 1;
++      if (*border_color_index >= TU_BORDER_COLOR_COUNT) {
++         mtx_unlock(&device->mutex);
++         return vk_error(device, VK_ERROR_TOO_MANY_OBJECTS);
++      }
++   }
++   BITSET_CLEAR(device->custom_border_color, *border_color_index);
++   mtx_unlock(&device->mutex);
++
++   for (unsigned i = 0; i < 2; i++) {
++      bool is_int = i == 1;
++      VkClearColorValue color = *border_color;
++
++      if (format == VK_FORMAT_D24_UNORM_S8_UINT &&
++          is_int && device->use_z24uint_s8uint) {
++         /* When sampling stencil using the special Z24UINT_S8UINT format, the
++          * border color is in the second component. Note: if
++          * customBorderColorWithoutFormat is enabled, we may miss doing this
++          * here if the format isn't specified, which is why we don't use that
++          * format.
++          */
++         color.uint32[1] = color.uint32[0];
++      }
++
++      tu6_pack_border_color(
++         &device->global_bo_map->bcolor[*border_color_index * 2 + i], &color,
++         is_int);
++   }
++
++   return VK_SUCCESS;
++}
++
++static void
++tu_unregister_border_color(struct tu_device *device, uint32_t index)
++{
++   mtx_lock(&device->mutex);
++   BITSET_SET(device->custom_border_color, index);
++   mtx_unlock(&device->mutex);
++}
++
++VKAPI_ATTR VkResult VKAPI_CALL
++tu_RegisterCustomBorderColorEXT(
++    VkDevice                                        _device,
++    const VkSamplerCustomBorderColorCreateInfoEXT*  pBorderColor,
++    VkBool32                                        requestIndex,
++    uint32_t*                                       pIndex)
++{
++   VK_FROM_HANDLE(tu_device, device, _device);
++
++   return tu_register_border_color(device, &pBorderColor->customBorderColor,
++                                   pBorderColor->format, requestIndex,
++                                   pIndex);
++}
++
++VKAPI_ATTR void VKAPI_CALL
++tu_UnregisterCustomBorderColorEXT(
++    VkDevice                                        _device,
++    uint32_t                                        index)
++{
++   VK_FROM_HANDLE(tu_device, device, _device);
++
++   tu_unregister_border_color(device, index);
++}
++
++template <chip CHIP>
++VKAPI_ATTR VkResult VKAPI_CALL
++tu_CreateSampler(VkDevice _device,
++                 const VkSamplerCreateInfo *pCreateInfo,
++                 const VkAllocationCallbacks *pAllocator,
++                 VkSampler *pSampler)
++{
++   VK_FROM_HANDLE(tu_device, device, _device);
++   struct tu_sampler *sampler;
++
++   assert(pCreateInfo->sType == VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO);
++
++   sampler = static_cast<struct tu_sampler *>(vk_sampler_create(
++      &device->vk, pCreateInfo, pAllocator, sizeof(*sampler)));
++   if (!sampler)
++      return vk_error(device, VK_ERROR_OUT_OF_HOST_MEMORY);
++
++   uint32_t custom_border_color_index = 0;
++   if (vk_border_color_is_custom(pCreateInfo->borderColor)) {
++      const VkSamplerCustomBorderColorIndexCreateInfoEXT *border_color_info =
++         vk_find_struct_const(pCreateInfo->pNext,
++                              SAMPLER_CUSTOM_BORDER_COLOR_INDEX_CREATE_INFO_EXT);
++
++      if (border_color_info) {
++         custom_border_color_index = border_color_info->index;
++         /* We purposefully don't store the index in the sampler so that it
++          * isn't automatically unregistered. It's the user's responsibility
++          * to unregister the index, since they registered it themselves. We
++          * also don't check whether it's registered, since it's allowed to
++          * register it later.
++          */
++      } else {
++         bool replay = false;
++
++         const VkOpaqueCaptureDescriptorDataCreateInfoEXT *opaque_info =
++            vk_find_struct_const(pCreateInfo->pNext,
++                                 OPAQUE_CAPTURE_DESCRIPTOR_DATA_CREATE_INFO_EXT);
++         if (opaque_info && opaque_info->opaqueCaptureDescriptorData) {
++            replay = true;
++            custom_border_color_index =
++               *static_cast<const uint32_t *>(opaque_info->opaqueCaptureDescriptorData);
++         }
++
++         VkResult result =
++            tu_register_border_color(device, &sampler->vk.border_color_value,
++                                     sampler->vk.format, replay,
++                                     &custom_border_color_index);
++         if (result != VK_SUCCESS) {
++            vk_sampler_destroy(&device->vk, pAllocator, &sampler->vk);
++            return result;
++         }
++
++         sampler->custom_border_color = true;
++         sampler->border_color_index = custom_border_color_index;
++      }
++   }
++
++   struct vk_sampler_state state;
++   vk_sampler_state_init(&state, pCreateInfo);
++
++   tu_get_sampler_descriptor<CHIP>(device, &state, custom_border_color_index,
++                                   sampler->descriptor);
++
++   const struct VkSamplerYcbcrConversionInfo *ycbcr_conversion =
++      vk_find_struct_const(pCreateInfo->pNext,  SAMPLER_YCBCR_CONVERSION_INFO);
++
++   sampler->vk.ycbcr_conversion = ycbcr_conversion ?
++      vk_ycbcr_conversion_from_handle(ycbcr_conversion->conversion) : NULL;
+ 
+    *pSampler = tu_sampler_to_handle(sampler);
+@@ -205,9 +299,6 @@ tu_DestroySampler(VkDevice _device,
+ 
+    if (sampler->custom_border_color) {
+-      /* if the sampler had a custom border color, free it. TODO: no lock */
+-      mtx_lock(&device->mutex);
+-      assert(!BITSET_TEST(device->custom_border_color, sampler->border_color_index));
+-      BITSET_SET(device->custom_border_color, sampler->border_color_index);
+-      mtx_unlock(&device->mutex);
++      /* if the sampler had a custom border color, free it. */
++      tu_unregister_border_color(device, sampler->border_color_index);
+    }
+ 
+@@ -229,2 +320,3 @@ tu_GetSamplerOpaqueCaptureDescriptorDataEXT(
+    return VK_SUCCESS;
+ }
++
+diff --git a/src/freedreno/vulkan/tu_sampler.h b/src/freedreno/vulkan/tu_sampler.h
+index c69e1144..6b610a96 100644
+--- a/src/freedreno/vulkan/tu_sampler.h
++++ b/src/freedreno/vulkan/tu_sampler.h
+@@ -24,3 +24,42 @@ VK_DEFINE_NONDISP_HANDLE_CASTS(tu_sampler, vk.base, VkSampler,
+                                VK_OBJECT_TYPE_SAMPLER)
+ 
++template <chip CHIP>
++void
++tu_get_sampler_descriptor(struct tu_device *device,
++                          const struct vk_sampler_state *sampler,
++                          uint32_t custom_border_color_index,
++                          uint32_t *descriptor);
++
++struct tu_embedded_sampler {
++   uint32_t refcnt;
++
++   /** Index in the embedded sampler heap */
++   uint32_t index;
++
++   union {
++      uint32_t descriptor[A6XX_TEX_SAMP_DWORDS];
++
++      /** Link in free_embedded_samplers */
++      struct list_head free_link;
++   };
++};
++
++static inline struct tu_embedded_sampler *
++tu_embedded_sampler_ref(struct tu_embedded_sampler *samp)
++{
++   p_atomic_inc(&samp->refcnt);
++   return samp;
++}
++
++VkResult tu_embedded_sampler_heap_init(struct tu_device *dev);
++
++void tu_embedded_sampler_heap_finish(struct tu_device *dev);
++
++VkResult tu_embedded_sampler_heap_get(struct tu_device *dev,
++                                      const uint32_t *descriptor,
++                                      struct tu_embedded_sampler **samp_out);
++
++void tu_embedded_sampler_heap_put(struct tu_device *dev,
++                                  struct tu_embedded_sampler *samp);
++
+ #endif /* TU_SAMPLER_H */
+diff --git a/src/freedreno/vulkan/tu_shader.cc b/src/freedreno/vulkan/tu_shader.cc
+index ff53c645..beb8fc04 100644
+--- a/src/freedreno/vulkan/tu_shader.cc
++++ b/src/freedreno/vulkan/tu_shader.cc
+@@ -15,4 +15,5 @@
+ #include "vk_nir.h"
+ #include "vk_nir_convert_ycbcr.h"
++#include "vk_nir_lower_descriptor_heaps.h"
+ #include "vk_pipeline.h"
+ #include "vk_util.h"
+@@ -201,4 +202,5 @@ tu_spirv_to_nir(struct tu_device *dev,
+                 const VkPipelineShaderStageCreateInfo *stage_info,
+                 const struct tu_shader_key *key,
++                struct vk_sampler_state_array *embedded_samplers_out,
+                 mesa_shader_stage stage)
+ {
+@@ -264,4 +266,15 @@ tu_spirv_to_nir(struct tu_device *dev,
+    nir_shader_gather_info(nir, nir_shader_get_entrypoint(nir));
+ 
++   if (key->descriptor_heap) {
++      struct vk_nir_lower_descriptor_heaps_options options = {};
++
++      const VkShaderDescriptorSetAndBindingMappingInfoEXT *mapping =
++         vk_find_struct_const(stage_info->pNext,
++                              SHADER_DESCRIPTOR_SET_AND_BINDING_MAPPING_INFO_EXT);
++
++      NIR_PASS(_, nir, vk_nir_lower_descriptor_heaps, mapping, &options,
++               embedded_samplers_out);
++   }
++
+    if (nir->info.ray_queries > 0) {
+       NIR_PASS(_, nir, nir_opt_ray_queries);
+@@ -308,5 +321,4 @@ lower_load_push_constant(struct tu_device *dev,
+                          nir_intrinsic_instr *instr,
+                          struct tu_shader *shader,
+-                         const struct tu_pipeline_layout *layout,
+                          uint32_t push_consts_offset_vec4)
+ {
+@@ -314,5 +326,5 @@ lower_load_push_constant(struct tu_device *dev,
+    assert(base % 4 == 0);
+ 
+-   if (tu6_shared_constants_enable(layout, dev->compiler)) {
++   if (tu6_shared_constants_enable(&shader->const_state.push_consts, dev->compiler)) {
+       /* All stages share the same range.  We could potentially add
+        * push_constant_offset to layout and apply it, but this is good for
+@@ -446,4 +458,15 @@ bindless_resource_ir3(nir_builder *b, unsigned base, nir_def *desc_offset,
+ }
+ 
++static void
++lower_load_heap_descriptor(nir_builder *b, nir_intrinsic_instr *intrin)
++{
++   nir_def *offset = intrin->src[0].ssa;
++
++   nir_def *index = nir_vec3(b, nir_imm_int(b, TU_RESOURCE_HEAP_INDEX),
++                             nir_udiv_imm(b, offset, FDL6_TEX_CONST_DWORDS * 4),
++                             nir_imm_int(b, 0));
++   nir_def_replace(&intrin->def, index);
++}
++
+ static bool
+ lower_ssbo_ubo_intrinsic(struct tu_device *dev,
+@@ -649,4 +672,5 @@ load_descriptor_dwords(nir_builder *b,
+                        struct tu_device *dev,
+                        struct tu_shader *shader,
++                       bool descriptor_heap,
+                        unsigned first_dword,
+                        unsigned num_dwords)
+@@ -656,9 +680,25 @@ load_descriptor_dwords(nir_builder *b,
+    assert(bindless->intrinsic == nir_intrinsic_bindless_resource_ir3);
+ 
++   nir_def *descriptor_offset =
++      nir_iadd_imm(b, nir_imul_imm(b, bindless->src[0].ssa, FDL6_TEX_CONST_DWORDS * 4), first_dword * 4);
++
++   if (descriptor_heap) {
++      nir_def *heap_descriptor =
++         nir_bindless_resource_ir3(b, 32, nir_imm_int(b, 0),
++                                   .desc_set = TU_RESOURCE_HEAP_DATA_INDEX);
++
++      return nir_load_ssbo(b, num_dwords, 32, heap_descriptor,
++                           descriptor_offset,
++                           .access = static_cast<enum gl_access_qualifier>(
++                              ACCESS_NON_WRITEABLE |
++                              ACCESS_CAN_SPECULATE |
++                              ACCESS_CAN_REORDER),
++                           .align_mul = 4,
++                           .align_offset = 0);
++   }
++
+    nir_def *set_base =
+       tu_build_desc_set_base(b, bindless, shader, dev->compiler->info->props.load_shader_consts_via_preamble, NULL);
+ 
+-   nir_def *descriptor_offset =
+-      nir_iadd_imm(b, nir_imul_imm(b, bindless->src[0].ssa, FDL6_TEX_CONST_DWORDS * 4), first_dword * 4);
+    return nir_load_global_offset(
+       b, num_dwords, 32, set_base, descriptor_offset,
+@@ -668,17 +708,19 @@ load_descriptor_dwords(nir_builder *b,
+ 
+ static nir_def *
+-build_encoded_buffer_size(nir_builder *b, nir_def *desc, struct tu_device *dev, struct tu_shader *shader)
++build_encoded_buffer_size(nir_builder *b, nir_def *desc, struct tu_device *dev, struct tu_shader *shader,
++                          bool descriptor_heap)
+ {
+    if (dev->compiler->info->props.has_resbase)
+       return nir_resbase_ir3(b, 32, desc);
+ 
+-   return load_descriptor_dwords(b, desc, dev, shader, FDL6_EMULATED_BUFFER_SIZE_DWORD, 2);
++   return load_descriptor_dwords(b, desc, dev, shader, descriptor_heap, FDL6_EMULATED_BUFFER_SIZE_DWORD, 2);
+ }
+ 
+ static nir_def *
+ build_texel_buffer_size(
+-   nir_builder *b, nir_def *desc, struct tu_device *dev, struct tu_shader *shader, nir_def **offset_out)
++   nir_builder *b, nir_def *desc, struct tu_device *dev, struct tu_shader *shader, bool descriptor_heap,
++   nir_def **offset_out)
+ {
+-   nir_def *encoded_data = build_encoded_buffer_size(b, desc, dev, shader);
++   nir_def *encoded_data = build_encoded_buffer_size(b, desc, dev, shader, descriptor_heap);
+    nir_def *encoded_data_lo = nir_channel(b, encoded_data, 0);
+    nir_def *encoded_data_hi = nir_channel(b, encoded_data, 1);
+@@ -697,8 +739,9 @@ build_texel_buffer_size(
+ static nir_def *
+ build_texel_buffer_as_image_coords(
+-   nir_builder *b, nir_def *offset, nir_def *desc, struct tu_device *dev, struct tu_shader *shader)
++   nir_builder *b, nir_def *offset, nir_def *desc, struct tu_device *dev, struct tu_shader *shader,
++   bool descriptor_heap)
+ {
+    nir_def *base_offset = nullptr;
+-   nir_def *real_size = build_texel_buffer_size(b, desc, dev, shader, &base_offset);
++   nir_def *real_size = build_texel_buffer_size(b, desc, dev, shader, descriptor_heap, &base_offset);
+    nir_def *oob = nir_uge(b, offset, real_size);
+ 
+@@ -722,5 +765,6 @@ build_texel_buffer_as_image_coords(
+ static void
+ lower_texel_buffers_to_image(
+-   nir_builder *b, nir_intrinsic_instr *instr, nir_def *bindless, struct tu_device *dev, struct tu_shader *shader)
++   nir_builder *b, nir_intrinsic_instr *instr, nir_def *bindless, struct tu_device *dev, struct tu_shader *shader,
++   bool descriptor_heap)
+ {
+    switch (instr->intrinsic) {
+@@ -732,5 +776,5 @@ lower_texel_buffers_to_image(
+ 
+       nir_def *coord = nir_channel(b, instr->src[1].ssa, 0);
+-      nir_def *coord3d = build_texel_buffer_as_image_coords(b, coord, bindless, dev, shader);
++      nir_def *coord3d = build_texel_buffer_as_image_coords(b, coord, bindless, dev, shader, descriptor_heap);
+       nir_src_rewrite(&instr->src[1], nir_pad_vector(b, coord3d, 4));
+       nir_intrinsic_set_image_dim(instr, GLSL_SAMPLER_DIM_3D);
+@@ -738,5 +782,5 @@ lower_texel_buffers_to_image(
+    }
+    case nir_intrinsic_bindless_image_size: {
+-      nir_def_replace(&instr->def, build_texel_buffer_size(b, bindless, dev, shader, nullptr));
++      nir_def_replace(&instr->def, build_texel_buffer_size(b, bindless, dev, shader, descriptor_heap, nullptr));
+       break;
+    }
+@@ -770,8 +814,45 @@ lower_image_deref(struct tu_device *dev, nir_builder *b,
+    if (dev->physical_device->compiler_options.enable_texel_buffer_emulation &&
+        nir_intrinsic_image_dim(instr) == GLSL_SAMPLER_DIM_BUF) {
+-      lower_texel_buffers_to_image(b, instr, bindless, dev, shader);
++      lower_texel_buffers_to_image(b, instr, bindless, dev, shader, false);
++   }
++}
++
++static void
++lower_image_heap(struct tu_device *dev, nir_builder *b,
++                 nir_intrinsic_instr *instr, struct tu_shader *shader)
++{
++   nir_def *offset = instr->src[0].ssa;
++   offset = nir_udiv_imm(b, offset, FDL6_TEX_CONST_DWORDS * 4);
++   nir_def *bindless =
++      nir_bindless_resource_ir3(b, 32, offset,
++                                .desc_set = TU_RESOURCE_HEAP_INDEX);
++   nir_rewrite_image_intrinsic(instr, bindless,
++                               nir_image_intrinsic_type_bindless);
++
++   if (dev->physical_device->compiler_options.enable_texel_buffer_emulation &&
++       nir_intrinsic_image_dim(instr) == GLSL_SAMPLER_DIM_BUF) {
++      lower_texel_buffers_to_image(b, instr, bindless, dev, shader, true);
+    }
+ }
+ 
++static void
++lower_load_resource_heap_data(nir_builder *b, nir_intrinsic_instr *instr)
++{
++   nir_def *descriptor =
++      nir_bindless_resource_ir3(b, 32, nir_imm_int(b, 0),
++                                .desc_set = TU_RESOURCE_HEAP_DATA_INDEX);
++   nir_def *load =
++      nir_load_ssbo(b, instr->num_components, instr->def.bit_size,
++                    descriptor, instr->src[0].ssa,
++                    .access = (enum gl_access_qualifier)(
++                     ACCESS_CAN_SPECULATE | ACCESS_NON_WRITEABLE |
++                     ACCESS_CAN_REORDER),
++                    .align_mul = nir_intrinsic_align_mul(instr),
++                    .align_offset = nir_intrinsic_align_offset(instr));
++
++   nir_def_rewrite_uses(&instr->def, load);
++   nir_instr_remove(&instr->instr);
++}
++
+ static bool
+ lower_intrinsic(nir_builder *b, nir_intrinsic_instr *instr,
+@@ -784,5 +865,5 @@ lower_intrinsic(nir_builder *b, nir_intrinsic_instr *instr,
+    case nir_intrinsic_load_push_constant:
+       lower_load_push_constant(
+-         dev, b, instr, shader, layout,
++         dev, b, instr, shader,
+          const_allocs->consts[IR3_CONST_ALLOC_PUSH_CONSTS].offset_vec4);
+       return true;
+@@ -799,4 +880,11 @@ lower_intrinsic(nir_builder *b, nir_intrinsic_instr *instr,
+       return true;
+ 
++   case nir_intrinsic_load_heap_descriptor:
++      lower_load_heap_descriptor(b, instr);
++      return true;
++   case nir_intrinsic_load_resource_heap_data:
++      lower_load_resource_heap_data(b, instr);
++      return true;
++
+    case nir_intrinsic_load_ubo:
+    case nir_intrinsic_load_ssbo:
+@@ -818,4 +906,14 @@ lower_intrinsic(nir_builder *b, nir_intrinsic_instr *instr,
+       return true;
+ 
++   case nir_intrinsic_image_heap_load:
++   case nir_intrinsic_image_heap_sparse_load:
++   case nir_intrinsic_image_heap_store:
++   case nir_intrinsic_image_heap_atomic:
++   case nir_intrinsic_image_heap_atomic_swap:
++   case nir_intrinsic_image_heap_size:
++   case nir_intrinsic_image_heap_samples:
++      lower_image_heap(dev, b, instr, shader);
++      return true;
++
+    case nir_intrinsic_load_frag_size_ir3:
+    case nir_intrinsic_load_frag_offset_ir3:
+@@ -908,10 +1006,10 @@ lower_intrinsic(nir_builder *b, nir_intrinsic_instr *instr,
+ 
+ static void
+-lower_tex_subsampled(const struct tu_sampler *sampler,
+-                     struct tu_device *dev,
+-                     struct tu_shader *shader,
+-                     const struct tu_pipeline_layout *layout,
+-                     nir_builder *b,
+-                     nir_tex_instr *tex)
++lower_tex_subsampled(nir_builder *b,
++                     nir_tex_instr *tex,
++                     nir_def *subsampled_metadata_desc,
++                     bool descriptor_valid,
++                     VkSamplerAddressMode address_mode_u,
++                     VkSamplerAddressMode address_mode_v)
+ {
+    /* Only these ops are allowed with subsampled images */
+@@ -922,14 +1020,4 @@ lower_tex_subsampled(const struct tu_sampler *sampler,
+    b->cursor = nir_before_instr(&tex->instr);
+ 
+-   bool descriptor_valid = true;
+-
+-   int tex_src_idx = nir_tex_instr_src_index(tex, nir_tex_src_texture_deref);
+-   assert(tex_src_idx >= 0);
+-   nir_deref_instr *deref = nir_src_as_deref(tex->src[tex_src_idx].src);
+-   nir_def *bindless = build_bindless(dev, b, deref, 2, shader, layout,
+-                                      0, /* read_only_input_attachments (not used) */
+-                                      false, /* dynamic_renderpass (not used)*/
+-                                      &descriptor_valid);
+-
+    nir_def *coord = nir_steal_tex_src(tex, nir_tex_src_coord);
+    nir_def *coord_xy = nir_channels(b, coord, 0x3);
+@@ -957,5 +1045,5 @@ lower_tex_subsampled(const struct tu_sampler *sampler,
+ 
+    nir_def *transformed_coord_xy =
+-      tu_get_subsampled_coordinates(b, clamped_coord, bindless,
++      tu_get_subsampled_coordinates(b, clamped_coord, subsampled_metadata_desc,
+                                     descriptor_valid);
+ 
+@@ -965,5 +1053,5 @@ lower_tex_subsampled(const struct tu_sampler *sampler,
+     * coordinates to pass the original coordinates if OOB.
+     */
+-   if (sampler->vk.address_mode_u == VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER) {
++   if (address_mode_u == VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER) {
+       nir_def *x = nir_channel(b, coord, 0);
+       nir_def *oob = nir_fneu(b, nir_fsat(b, x), x);
+@@ -974,5 +1062,5 @@ lower_tex_subsampled(const struct tu_sampler *sampler,
+    }
+ 
+-   if (sampler->vk.address_mode_v == VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER) {
++   if (address_mode_v == VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER) {
+       nir_def *y = nir_channel(b, coord, 1);
+       nir_def *oob = nir_fneu(b, nir_fsat(b, y), y);
+@@ -1064,9 +1152,78 @@ lower_tex_immutable(struct tu_device *dev,
+    if (samplers) {
+       const struct tu_sampler *sampler = samplers + array_index;
+-      if (sampler->vk.flags & VK_SAMPLER_CREATE_SUBSAMPLED_BIT_EXT)
+-         lower_tex_subsampled(sampler, dev, shader, layout, builder, tex);
++      if ((sampler->vk.flags & VK_SAMPLER_CREATE_SUBSAMPLED_BIT_EXT) &&
++          (tex->op == nir_texop_tex || tex->op == nir_texop_txl)) {
++         bool descriptor_valid;
++         nir_def *subsampled_metadata_desc =
++            build_bindless(dev, builder, deref, 2, shader, layout,
++                           0, /* read_only_input_attachments (not used) */
++                           false, /* dynamic_renderpass (not used)*/
++                           &descriptor_valid);
++         lower_tex_subsampled(builder, tex, subsampled_metadata_desc,
++                              descriptor_valid,
++                              sampler->vk.address_mode_u,
++                              sampler->vk.address_mode_v);
++      }
+    }
+ }
+ 
++static void
++lower_samp_embedded(struct tu_shader *shader,
++                    const struct vk_sampler_state_array *embedded_samplers,
++                    nir_builder *builder,
++                    nir_tex_instr *tex)
++{
++   const struct vk_sampler_state *sampler =
++      &embedded_samplers->samplers[tex->sampler_index];
++
++   if (sampler->has_ycbcr_conversion) {
++      lower_tex_ycbcr(&sampler->ycbcr_conversion, builder, tex);
++   }
++
++   if ((sampler->flags & VK_SAMPLER_CREATE_SUBSAMPLED_BIT_EXT) &&
++       (tex->op == nir_texop_tex || tex->op == nir_texop_txl)) {
++      int texture_src =
++         nir_tex_instr_src_index(tex, nir_tex_src_texture_heap_offset);
++      assert(texture_src >= 0);
++      nir_def *heap_offset = tex->src[texture_src].src.ssa;
++      nir_def *metadata_index =
++         nir_iadd_imm(builder, nir_udiv_imm(builder, heap_offset,
++                                            FDL6_TEX_CONST_DWORDS * 4), 2);
++      nir_def *subsampled_metadata_desc =
++         nir_bindless_resource_ir3(builder, 32, metadata_index,
++                                   .desc_set = TU_RESOURCE_HEAP_INDEX);
++      lower_tex_subsampled(builder, tex, subsampled_metadata_desc, false,
++                           sampler->address_mode_u,
++                           sampler->address_mode_v);
++   }
++
++   nir_def *sampler_index =
++      ir3_load_driver_ubo(builder, 1,
++                          &shader->const_state.embedded_sampler_ubo,
++                          tex->sampler_index);
++
++   nir_def *sampler_desc =
++      nir_bindless_resource_ir3(builder, 32, sampler_index,
++                                .desc_set = TU_EMBEDDED_SAMPLER_HEAP_INDEX);
++   nir_tex_instr_add_src(tex, nir_tex_src_sampler_handle, sampler_desc);
++}
++
++static void
++lower_samp_2_embedded(struct tu_shader *shader,
++                      const struct vk_sampler_state_array *embedded_samplers,
++                      nir_builder *builder,
++                      nir_tex_instr *tex)
++{
++   nir_def *sampler_index =
++      ir3_load_driver_ubo(builder, 1,
++                          &shader->const_state.embedded_sampler_ubo,
++                          tex->sampler_2_index);
++
++   nir_def *sampler_desc =
++      nir_bindless_resource_ir3(builder, 32, sampler_index,
++                                .desc_set = TU_EMBEDDED_SAMPLER_HEAP_INDEX);
++   nir_tex_instr_add_src(tex, nir_tex_src_sampler_2_handle, sampler_desc);
++}
++
+ static void
+ lower_tex_texel_buffer_to_image(
+@@ -1080,5 +1237,5 @@ lower_tex_texel_buffer_to_image(
+             coord = nir_channel(b, coord, 0);
+          nir_def *coord3d =
+-            build_texel_buffer_as_image_coords(b, coord, tex->src[tex_bindless_idx].src.ssa, dev, shader);
++            build_texel_buffer_as_image_coords(b, coord, tex->src[tex_bindless_idx].src.ssa, dev, shader, false);
+          nir_src_rewrite(&tex->src[coord_idx].src, coord3d);
+ 
+@@ -1087,5 +1244,5 @@ lower_tex_texel_buffer_to_image(
+       }
+    } else if (tex->op == nir_texop_txs) {
+-      nir_def_replace(&tex->def, build_texel_buffer_size(b, tex->src[tex_bindless_idx].src.ssa, dev, shader, nullptr));
++      nir_def_replace(&tex->def, build_texel_buffer_size(b, tex->src[tex_bindless_idx].src.ssa, dev, shader, false, nullptr));
+    }
+ }
+@@ -1176,5 +1333,6 @@ lower_input_attachment(nir_builder *b, nir_tex_instr *tex,
+    unsigned offset_range = 1;
+    int offset_idx = nir_tex_instr_src_index(tex, nir_tex_src_texture_offset);
+-   int handle_idx = nir_tex_instr_src_index(tex, nir_tex_src_texture_deref);
++   int deref_idx = nir_tex_instr_src_index(tex, nir_tex_src_texture_deref);
++   int heap_idx = nir_tex_instr_src_index(tex, nir_tex_src_texture_heap_offset);
+    nir_def *offset = NULL;
+    if (offset_idx >= 0) {
+@@ -1183,17 +1341,22 @@ lower_input_attachment(nir_builder *b, nir_tex_instr *tex,
+       if (offset_range == 0) {
+          /* If the array size is unspecified, it comes from the pipeline
+-          * layout.
++          * layout. With descriptor heaps it's unspecified, just assume the
++          * maximum size.
+           */
+-         nir_deref_instr *deref =
+-            nir_src_as_deref(tex->src[handle_idx].src);
+-         nir_variable *var = nir_deref_instr_get_variable(deref);
+-
+-         unsigned set = var->data.descriptor_set;
+-         unsigned binding = var->data.binding;
+-         const struct tu_descriptor_set_layout *set_layout =
+-            layout->set[set].layout;
+-         const struct tu_descriptor_set_binding_layout *bind_layout =
+-            &set_layout->binding[binding];
+-         offset_range = bind_layout->array_size;
++         if (layout) {
++            nir_deref_instr *deref =
++               nir_src_as_deref(tex->src[deref_idx].src);
++            nir_variable *var = nir_deref_instr_get_variable(deref);
++
++            unsigned set = var->data.descriptor_set;
++            unsigned binding = var->data.binding;
++            const struct tu_descriptor_set_layout *set_layout =
++               layout->set[set].layout;
++            const struct tu_descriptor_set_binding_layout *bind_layout =
++               &set_layout->binding[binding];
++            offset_range = bind_layout->array_size;
++         } else {
++            offset_range = MAX_RTS - tex->texture_index;
++         }
+       }
+    }
+@@ -1213,5 +1376,8 @@ lower_input_attachment(nir_builder *b, nir_tex_instr *tex,
+       nir_tex_instr_add_src(tex, nir_tex_src_texture_offset, handle);
+ 
+-   nir_tex_instr_remove_src(tex, handle_idx);
++   if (deref_idx >= 0)
++      nir_tex_instr_remove_src(tex, deref_idx);
++   if (heap_idx >= 0)
++      nir_tex_instr_remove_src(tex, heap_idx);
+    tex->texture_index = 0;
+ 
+@@ -1219,11 +1385,73 @@ lower_input_attachment(nir_builder *b, nir_tex_instr *tex,
+ }
+ 
++static bool
++lower_tex_heap(nir_builder *b, nir_tex_instr *tex, 
++               struct tu_device *dev, struct tu_shader *shader,
++               const struct vk_sampler_state_array *embedded_samplers,
++               uint32_t read_only_input_attachments, bool dynamic_renderpass)
++{
++   int tex_src_idx = nir_tex_instr_src_index(tex, nir_tex_src_texture_heap_offset);
++   if (tex_src_idx < 0)
++      return false;
++
++   if (tex->embedded_sampler) {
++      lower_samp_embedded(shader, embedded_samplers, b, tex);
++   } else {
++      int sampler_src_idx = nir_tex_instr_src_index(tex, nir_tex_src_sampler_heap_offset);
++      if (sampler_src_idx >= 0) {
++         nir_def *offset = tex->src[sampler_src_idx].src.ssa;
++         nir_def *desc =
++            nir_bindless_resource_ir3(b, 32, nir_udiv_imm(b, offset,
++                                                          A6XX_TEX_SAMP_DWORDS * 4),
++                                      .desc_set = TU_SAMPLER_HEAP_INDEX);
++         nir_src_rewrite(&tex->src[sampler_src_idx].src, desc);
++         tex->src[sampler_src_idx].src_type = nir_tex_src_sampler_handle;
++      }
++   }
++
++   if (tex->embedded_sampler_2) {
++      lower_samp_2_embedded(shader, embedded_samplers, b, tex);
++   } else {
++      int sampler_2_src_idx = nir_tex_instr_src_index(tex, nir_tex_src_sampler_2_heap_offset);
++      if (sampler_2_src_idx >= 0) {
++         nir_def *offset = tex->src[sampler_2_src_idx].src.ssa;
++         nir_def *desc =
++            nir_bindless_resource_ir3(b, 32, nir_udiv_imm(b, offset,
++                                                          A6XX_TEX_SAMP_DWORDS * 4),
++                                      .desc_set = TU_SAMPLER_HEAP_INDEX);
++         nir_src_rewrite(&tex->src[sampler_2_src_idx].src, desc);
++         tex->src[sampler_2_src_idx].src_type = nir_tex_src_sampler_2_handle;
++      }
++   }
++
++   nir_def *offset = tex->src[tex_src_idx].src.ssa;
++   nir_def *desc =
++      nir_bindless_resource_ir3(b, 32, nir_udiv_imm(b, offset,
++                                                    FDL6_TEX_CONST_DWORDS * 4),
++                                .desc_set = TU_RESOURCE_HEAP_INDEX);
++   nir_src_rewrite(&tex->src[tex_src_idx].src, desc);
++   tex->src[tex_src_idx].src_type = nir_tex_src_texture_handle;
++
++   if (nir_tex_instr_need_texture_2(tex)) {
++      int tex_2_src_idx = nir_tex_instr_src_index(tex, nir_tex_src_texture_2_heap_offset);
++      nir_def *offset = tex->src[tex_2_src_idx].src.ssa;
++      nir_def *desc =
++         nir_bindless_resource_ir3(b, 32, nir_udiv_imm(b, offset,
++                                                       FDL6_TEX_CONST_DWORDS * 4),
++                                   .desc_set = TU_RESOURCE_HEAP_INDEX);
++      nir_src_rewrite(&tex->src[tex_2_src_idx].src, desc);
++      tex->src[tex_2_src_idx].src_type = nir_tex_src_texture_2_handle;
++   }
++
++   return true;
++}
++
+ static bool
+ lower_tex(nir_builder *b, nir_tex_instr *tex, struct tu_device *dev,
+-          struct tu_shader *shader, const struct tu_pipeline_layout *layout,
++          struct tu_shader *shader, 
++          const struct vk_sampler_state_array *embedded_samplers,
++          const struct tu_pipeline_layout *layout,
+           uint32_t read_only_input_attachments, bool dynamic_renderpass)
+ {
+-   tex->can_speculate = true;
+-
+    if (tex->sampler_dim == GLSL_SAMPLER_DIM_SUBPASS ||
+        tex->sampler_dim == GLSL_SAMPLER_DIM_SUBPASS_MS) {
+@@ -1234,4 +1462,10 @@ lower_tex(nir_builder *b, nir_tex_instr *tex, struct tu_device *dev,
+    }
+ 
++   if (lower_tex_heap(b, tex, dev, shader, embedded_samplers,
++                      read_only_input_attachments, dynamic_renderpass))
++      return true;
++
++   tex->can_speculate = true;
++
+    if (tex->op == nir_texop_block_match_sad_qcom ||
+        tex->op == nir_texop_block_match_ssd_qcom ||
+@@ -1251,4 +1485,5 @@ struct lower_instr_params {
+    struct tu_shader *shader;
+    const struct tu_pipeline_layout *layout;
++   const struct vk_sampler_state_array *embedded_samplers;
+    uint32_t read_only_input_attachments;
+    bool dynamic_renderpass;
+@@ -1263,5 +1498,6 @@ lower_instr(nir_builder *b, nir_instr *instr, void *cb_data)
+    switch (instr->type) {
+    case nir_instr_type_tex:
+-      return lower_tex(b, nir_instr_as_tex(instr), params->dev, params->shader, params->layout,
++      return lower_tex(b, nir_instr_as_tex(instr), params->dev, params->shader,
++                       params->embedded_samplers, params->layout,
+                        params->read_only_input_attachments,
+                        params->dynamic_renderpass);
+@@ -1523,15 +1759,8 @@ gather_push_constants(nir_shader *shader, struct tu_shader *tu_shader)
+    }
+ 
+-   /* CP_LOAD_STATE OFFSET and NUM_UNIT for SHARED_CONSTS are in units of
+-    * dwords while loading regular consts is in units of vec4's.
+-    * So we unify the unit here as dwords for tu_push_constant_range, then
+-    * we should consider correct unit when emitting.
+-    *
+-    * Note there's an alignment requirement of 16 dwords on OFFSET. Expand
+-    * the range and change units accordingly.
+-    */
+-   tu_shader->const_state.push_consts.lo_dwords += (min / 4) / 4 * 4;
++   /* Convert from bytes to dword units */
++   tu_shader->const_state.push_consts.lo_dwords = min / 4;
+    tu_shader->const_state.push_consts.dwords =
+-      align(max, 16) / 4 - tu_shader->const_state.push_consts.lo_dwords;
++      DIV_ROUND_UP(max, 4) - tu_shader->const_state.push_consts.lo_dwords;
+ }
+ 
+@@ -1554,4 +1783,22 @@ shader_uses_push_consts(nir_shader *shader)
+ }
+ 
++static nir_mem_access_size_align
++push_const_size_align(nir_intrinsic_op intrin, uint8_t bytes,
++                 uint8_t bit_size, uint32_t align,
++                 uint32_t align_offset, bool offset_is_const,
++                 enum gl_access_qualifier access, const void *cb_data)
++{
++   align = nir_combined_align(align, align_offset);
++   assert(util_is_power_of_two_nonzero(align));
++
++   bit_size = 32;
++
++   return (nir_mem_access_size_align){
++      .num_components = MAX2(1, MIN2(DIV_ROUND_UP(bytes, 4), 4)),
++      .bit_size = 32,
++      .align = 4,
++      .shift = nir_mem_access_shift_method_scalar,
++   };
++}
+ static bool
+ tu_lower_io(nir_shader *shader, struct tu_device *dev,
+@@ -1559,4 +1806,5 @@ tu_lower_io(nir_shader *shader, struct tu_device *dev,
+             const struct ir3_shader_key *ir3_key,
+             const struct tu_pipeline_layout *layout,
++            const struct vk_sampler_state_array *embedded_samplers,
+             uint32_t read_only_input_attachments,
+             bool dynamic_renderpass,
+@@ -1581,22 +1829,20 @@ tu_lower_io(nir_shader *shader, struct tu_device *dev,
+    }
+ 
++   gather_push_constants(shader, tu_shader);
++
+    struct tu_const_state *const_state = &tu_shader->const_state;
+-   const_state->push_consts = (struct tu_push_constant_range) {
+-      .lo_dwords = 0,
+-      .dwords = layout->push_constant_size / 4,
+-      .type = tu_push_consts_type(layout, dev->compiler),
+-   };
++   const_state->push_consts.type =
++      tu_push_consts_type(&const_state->push_consts, dev->compiler);
+ 
+    if (const_state->push_consts.type == IR3_PUSH_CONSTS_PER_STAGE) {
+-      gather_push_constants(shader, tu_shader);
+-   } else if (const_state->push_consts.type ==
+-            IR3_PUSH_CONSTS_SHARED_PREAMBLE) {
+-      /* Disable pushing constants for this stage if none were loaded in the
+-       * shader.  If all stages don't load their declared push constants, as
+-       * is often the case under zink, then we could additionally skip
+-       * emitting SP_SHARED_CONSTANT_GFX entirely.
++      /* CP_LOAD_STATE OFFSET and NUM_UNIT for SHARED_CONSTS are in units of
++       * dwords while loading regular consts is in units of vec4's.
++       * Align the range to vec4 when using regular per-stage consts.
+        */
+-      if (!shader_uses_push_consts(shader))
+-         const_state->push_consts = (struct tu_push_constant_range) {};
++      unsigned orig_lo = const_state->push_consts.lo_dwords;
++      const_state->push_consts.lo_dwords = orig_lo / 4 * 4;
++      unsigned lo_diff = orig_lo - const_state->push_consts.lo_dwords;
++      const_state->push_consts.dwords =
++         align(const_state->push_consts.dwords + lo_diff, 4);
+    }
+ 
+@@ -1616,5 +1862,5 @@ tu_lower_io(nir_shader *shader, struct tu_device *dev,
+    bool unknown_dynamic_size = false;
+    bool unknown_dynamic_offset = false;
+-   for (unsigned i = 0; i < layout->num_sets; i++) {
++   for (unsigned i = 0; layout && i < layout->num_sets; i++) {
+       if (tu_shader->dynamic_descriptor_sizes[i] == -1) {
+          unknown_dynamic_size = true;
+@@ -1645,5 +1891,5 @@ tu_lower_io(nir_shader *shader, struct tu_device *dev,
+    bool use_ldg_k =
+       dev->physical_device->info->props.load_inline_uniforms_via_preamble_ldgk;
+-   for (unsigned set = 0; set < layout->num_sets; set++) {
++   for (unsigned set = 0; layout && set < layout->num_sets; set++) {
+       const struct tu_descriptor_set_layout *desc_layout =
+          layout->set[set].layout;
+@@ -1705,8 +1951,9 @@ tu_lower_io(nir_shader *shader, struct tu_device *dev,
+    ir3_const_alloc(const_allocs, IR3_CONST_ALLOC_INLINE_UNIFORM_ADDRS, ldgk_consts, 1);
+ 
+-   if (dev->physical_device->compiler_options.enable_ssbo_emulation ||
+-       (dev->physical_device->compiler_options.enable_texel_buffer_emulation &&
+-        !dev->compiler->info->props.has_resbase) ||
+-       (dev->physical_device->compiler_options.a2_alpha_fixup && tu_nir_has_a2_alpha_sites(shader))) {
++   if (layout &&
++       (dev->physical_device->compiler_options.enable_ssbo_emulation ||
++        (dev->physical_device->compiler_options.enable_texel_buffer_emulation &&
++         !dev->compiler->info->props.has_resbase) ||
++        (dev->physical_device->compiler_options.a2_alpha_fixup && tu_nir_has_a2_alpha_sites(shader)))) {
+       const_state->num_bindless_base_addresses =
+          tu_pipeline_layout_num_slots(layout);
+@@ -1730,4 +1977,5 @@ tu_lower_io(nir_shader *shader, struct tu_device *dev,
+       .shader = tu_shader,
+       .layout = layout,
++      .embedded_samplers = embedded_samplers,
+       .read_only_input_attachments = read_only_input_attachments,
+       .dynamic_renderpass = dynamic_renderpass,
+@@ -1955,7 +2203,8 @@ tu_nir_lower_ssbo_descriptor(nir_shader *shader,
+ 
+ static nir_def *
+-build_ssbo_size(nir_builder *b, nir_def *desc, struct tu_device *dev, struct tu_shader *shader)
++build_ssbo_size(nir_builder *b, nir_def *desc, struct tu_device *dev, struct tu_shader *shader,
++                bool descriptor_heap)
+ {
+-   nir_def *encoded_data = build_encoded_buffer_size(b, desc, dev, shader);
++   nir_def *encoded_data = build_encoded_buffer_size(b, desc, dev, shader, descriptor_heap);
+    nir_def *encoded_data_lo = nir_channel(b, encoded_data, 0);
+    nir_def *encoded_data_hi = nir_channel(b, encoded_data, 1);
+@@ -1970,4 +2219,5 @@ struct lower_ssbo_address_size_state {
+    struct tu_device *dev;
+    struct tu_shader *shader;
++   bool descriptor_heap;
+ };
+ 
+@@ -1988,5 +2238,6 @@ lower_ssbo_address_size(nir_builder *b, nir_intrinsic_instr *intr, void *data)
+    if (intr->intrinsic == nir_intrinsic_load_ssbo_address) {
+       nir_def *base = nir_pack_64_2x32(b, load_descriptor_dwords(b, nir_get_io_index_src(intr)->ssa, state->dev,
+-                                                                 state->shader, FDL6_EMULATED_SSBO_ADDR_DWORD, 2));
++                                                                 state->shader, state->descriptor_heap,
++                                                                 FDL6_EMULATED_SSBO_ADDR_DWORD, 2));
+       nir_def *offset = intr->src[1].ssa;
+ 
+@@ -2022,5 +2273,6 @@ lower_ssbo_address_size(nir_builder *b, nir_intrinsic_instr *intr, void *data)
+       }
+    } else {
+-      nir_def *ssbo_size = build_ssbo_size(b, nir_get_io_index_src(intr)->ssa, state->dev, state->shader);
++      nir_def *ssbo_size = build_ssbo_size(b, nir_get_io_index_src(intr)->ssa, state->dev, state->shader,
++                                          state->descriptor_heap);
+       nir_def_replace(&intr->def, ssbo_size);
+    }
+@@ -2393,6 +2645,8 @@ tu6_emit_xs_constants(
+    struct tu_cs *cs,
+    mesa_shader_stage stage, /* xs->type, but xs may be NULL */
++   const struct ir3_driver_ubo *embedded_sampler_ubo,
+    const struct ir3_shader_variant *xs,
+-   uint64_t binary_iova)
++   uint64_t binary_iova,
++   uint64_t embedded_sampler_iova)
+ {
+    if (!xs)
+@@ -2453,4 +2707,21 @@ tu6_emit_xs_constants(
+    }
+ 
++   if (embedded_sampler_ubo && embedded_sampler_ubo->idx != -1) {
++      tu_cs_emit_pkt7(cs, tu6_stage2opcode(stage), 5);
++      tu_cs_emit(cs,
++                 CP_LOAD_STATE6_0_DST_OFF(embedded_sampler_ubo->idx) |
++                 CP_LOAD_STATE6_0_STATE_TYPE(ST6_UBO)|
++                 CP_LOAD_STATE6_0_STATE_SRC(SS6_DIRECT) |
++                 CP_LOAD_STATE6_0_STATE_BLOCK(tu6_stage2shadersb(stage)) |
++                 CP_LOAD_STATE6_0_NUM_UNIT(1));
++      tu_cs_emit(cs, CP_LOAD_STATE6_1_EXT_SRC_ADDR(0));
++      tu_cs_emit(cs, CP_LOAD_STATE6_2_EXT_SRC_ADDR_HI(0));
++      int size_vec4s =
++         DIV_ROUND_UP(embedded_sampler_ubo->size, 4);
++      tu_cs_emit_qw(cs,
++                    embedded_sampler_iova |
++                    (uint64_t)A6XX_UBO_1_SIZE(size_vec4s) << 32);
++   }
++
+    /* emit statically-known FS driver param */
+    if (stage == MESA_SHADER_FRAGMENT && const_state->driver_params_ubo.size > 0) {
+@@ -2500,6 +2771,8 @@ static void
+ tu6_emit_cs_config(struct tu_cs *cs,
+                    const struct ir3_shader_variant *v,
++                   const struct ir3_driver_ubo *embedded_sampler_ubo,
+                    const struct tu_pvtmem_config *pvtmem,
+-                   uint64_t binary_iova)
++                   uint64_t binary_iova,
++                   uint64_t embedded_sampler_iova)
+ {
+    bool shared_consts_enable =
+@@ -2515,5 +2788,6 @@ tu6_emit_cs_config(struct tu_cs *cs,
+       tu6_emit_xs<CHIP>(crb, cs->device, MESA_SHADER_COMPUTE, v, pvtmem, binary_iova);
+    }
+-   tu6_emit_xs_constants(cs, MESA_SHADER_COMPUTE, v, binary_iova);
++   tu6_emit_xs_constants(cs, MESA_SHADER_COMPUTE, embedded_sampler_ubo, v, binary_iova,
++                         embedded_sampler_iova);
+ 
+    tu_crb crb = cs->crb(0);
+@@ -3163,10 +3437,13 @@ tu6_emit_variant(struct tu_cs *cs,
+                  mesa_shader_stage stage,
+                  const struct ir3_shader_variant *xs,
++                 const struct ir3_driver_ubo *embedded_sampler_ubo,
+                  struct tu_pvtmem_config *pvtmem_config,
+                  uint32_t view_mask,
+-                 uint64_t binary_iova)
++                 uint64_t binary_iova,
++                 uint64_t embedded_sampler_iova)
+ {
+    if (stage == MESA_SHADER_COMPUTE) {
+-      tu6_emit_cs_config<CHIP>(cs, xs, pvtmem_config, binary_iova);
++      tu6_emit_cs_config<CHIP>(cs, xs, embedded_sampler_ubo, pvtmem_config,
++                               binary_iova, embedded_sampler_iova);
+       return;
+    }
+@@ -3196,5 +3473,6 @@ tu6_emit_variant(struct tu_cs *cs,
+    }
+ 
+-   tu6_emit_xs_constants(cs, stage, xs, binary_iova);
++   tu6_emit_xs_constants(cs, stage, embedded_sampler_ubo, xs, binary_iova,
++                         embedded_sampler_iova);
+ }
+ 
+@@ -3284,4 +3562,33 @@ tu_upload_variant(struct tu_cs *cs,
+ }
+ 
++/* Emit the embedded sampler UBO, which contains the heap index for each
++ * embedded sampler in the shader. This is in a UBO instead of baked into the
++ * shader, even though the embedded samplers are tied to the shader, so that
++ * shader cache save/restore can work.
++ */
++static uint64_t
++tu_upload_embedded_samplers(struct tu_cs *cs,
++                            const struct tu_shader *shader)
++{
++   struct tu_cs sub_cs;
++   if (shader->const_state.embedded_sampler_ubo.idx == -1)
++      return 0;
++
++   tu_cs_begin_sub_stream_aligned(cs, 
++      DIV_ROUND_UP(shader->const_state.embedded_sampler_ubo.size, 4), 4,
++      &sub_cs);
++
++   for (unsigned i = 0; i < shader->const_state.embedded_sampler_ubo.size;
++        i++) {
++      assert(i < shader->embedded_sampler_count);
++      tu_cs_emit(&sub_cs, shader->embedded_samplers[i]->index);
++   }
++
++   struct tu_cs_entry entry = tu_cs_end_sub_stream(cs, &sub_cs);
++   if (!entry.bo)
++      return 0;
++   return entry.bo->iova + entry.offset;
++}
++
+ static VkResult
+ tu_upload_shader(struct tu_device *dev,
+@@ -3320,4 +3627,8 @@ tu_upload_shader(struct tu_device *dev,
+    }
+ 
++   if (shader->const_state.embedded_sampler_ubo.idx != -1) {
++      size += shader->const_state.embedded_sampler_ubo.size;
++   }
++
+    mtx_lock(&dev->pipeline_mutex);
+    VkResult result = tu_suballoc_bo_alloc(&shader->bo, &dev->pipeline_suballoc,
+@@ -3372,4 +3683,8 @@ tu_upload_shader(struct tu_device *dev,
+    uint64_t safe_const_iova = tu_upload_variant(&shader->cs, safe_const);
+    uint64_t safe_const_binning_iova = tu_upload_variant(&shader->cs, safe_const_binning);
++   uint64_t embedded_sampler_iova = tu_upload_embedded_samplers(&shader->cs,
++                                                                shader);
++   const struct ir3_driver_ubo *embedded_sampler_ubo =
++      &shader->const_state.embedded_sampler_ubo;
+ 
+    struct tu_cs sub_cs;
+@@ -3384,6 +3699,6 @@ tu_upload_shader(struct tu_device *dev,
+ 
+    TU_CALLX(dev, tu6_emit_variant)(
+-      &sub_cs, shader->variant->type, shader->variant, &pvtmem_config,
+-      hw_view_mask, iova);
++      &sub_cs, shader->variant->type, shader->variant, embedded_sampler_ubo, 
++      &pvtmem_config, hw_view_mask, iova, embedded_sampler_iova);
+    shader->state = tu_cs_end_draw_state(&shader->cs, &sub_cs);
+ 
+@@ -3392,6 +3707,6 @@ tu_upload_shader(struct tu_device *dev,
+                              tu_xs_get_additional_cs_size_dwords(safe_const), &sub_cs);
+       TU_CALLX(dev, tu6_emit_variant)(
+-         &sub_cs, v->type, safe_const, &pvtmem_config, hw_view_mask,
+-         safe_const_iova);
++         &sub_cs, v->type, safe_const, embedded_sampler_ubo, &pvtmem_config,
++         hw_view_mask, safe_const_iova, embedded_sampler_iova);
+       shader->safe_const_state = tu_cs_end_draw_state(&shader->cs, &sub_cs);
+    }
+@@ -3401,6 +3716,6 @@ tu_upload_shader(struct tu_device *dev,
+                              tu_xs_get_additional_cs_size_dwords(binning), &sub_cs);
+       TU_CALLX(dev, tu6_emit_variant)(
+-         &sub_cs, v->type, binning, &pvtmem_config, hw_view_mask,
+-         binning_iova);
++         &sub_cs, v->type, binning, embedded_sampler_ubo, &pvtmem_config,
++         hw_view_mask, binning_iova, embedded_sampler_iova);
+       /* emit an empty VPC */
+       TU_CALLX(dev, tu6_emit_vpc)(&sub_cs, binning, NULL, NULL, NULL, NULL);
+@@ -3412,6 +3727,7 @@ tu_upload_shader(struct tu_device *dev,
+          tu_xs_get_additional_cs_size_dwords(safe_const_binning), &sub_cs);
+       TU_CALLX(dev, tu6_emit_variant)(
+-         &sub_cs, v->type, safe_const_binning, &pvtmem_config, hw_view_mask,
+-         safe_const_binning_iova);
++         &sub_cs, v->type, safe_const_binning, embedded_sampler_ubo,
++         &pvtmem_config, hw_view_mask, safe_const_binning_iova,
++         embedded_sampler_iova);
+       /* emit an empty VPC */
+       TU_CALLX(dev, tu6_emit_vpc)(&sub_cs, safe_const_binning, NULL, NULL, NULL, NULL);
+@@ -3469,8 +3785,11 @@ const struct vk_pipeline_cache_object_ops tu_shader_ops = {
+ 
+ static struct tu_shader *
+-tu_shader_init(struct tu_device *dev, const void *key_data, size_t key_size)
++tu_shader_init(struct tu_device *dev, unsigned embedded_sampler_count,
++               const void *key_data, size_t key_size)
+ {
+    VK_MULTIALLOC(ma);
+    VK_MULTIALLOC_DECL(&ma, struct tu_shader, shader, 1);
++   VK_MULTIALLOC_DECL(&ma, struct tu_embedded_sampler *, embedded_samplers,
++                      embedded_sampler_count);
+    VK_MULTIALLOC_DECL_SIZE(&ma, char, obj_key_data, key_size);
+ 
+@@ -3490,7 +3809,10 @@ tu_shader_init(struct tu_device *dev, const void *key_data, size_t key_size)
+    shader->const_state.inline_uniforms_ubo.idx = -1;
+    shader->const_state.bindless_base_addrs_ubo.idx = -1;
++   shader->const_state.embedded_sampler_ubo.idx = -1;
+ 
+    for (unsigned i = 0; i < TU_MAX_API_SETS; i++)
+       shader->dynamic_descriptor_sizes[i] = -1;
++   shader->embedded_sampler_count = embedded_sampler_count;
++   shader->embedded_samplers = embedded_samplers;
+ 
+    return shader;
+@@ -3533,4 +3855,11 @@ tu_shader_serialize(struct vk_pipeline_cache_object *object, struct blob *blob)
+    struct tu_shader *shader = container_of(object, struct tu_shader, base);
+ 
++   blob_write_uint32(blob, shader->embedded_sampler_count);
++
++   for (unsigned i = 0; i < shader->embedded_sampler_count; i++) {
++      blob_write_bytes(blob, &shader->embedded_samplers[i]->descriptor,
++                       sizeof(shader->embedded_samplers[i]->descriptor));
++   }
++
+    ir3_blob_write writer { blob };
+    tu_shader_cache_process_blob(writer, shader);
+@@ -3547,10 +3876,25 @@ tu_shader_deserialize(struct vk_pipeline_cache *cache,
+    struct tu_device *dev =
+       container_of(cache->base.device, struct tu_device, vk);
++   unsigned embedded_sampler_count = blob_read_uint32(blob);
++
+    struct tu_shader *shader =
+-      tu_shader_init(dev, key_data, key_size);
++      tu_shader_init(dev, embedded_sampler_count, key_data, key_size);
+ 
+    if (!shader)
+       return NULL;
+ 
++   for (unsigned i = 0; i < shader->embedded_sampler_count; i++) {
++      uint32_t descriptor[A6XX_TEX_SAMP_DWORDS];
++      blob_copy_bytes(blob, &descriptor, sizeof(descriptor));
++      VkResult result = tu_embedded_sampler_heap_get(dev, descriptor,
++                                                     &shader->embedded_samplers[i]);
++      if (result != VK_SUCCESS) {
++         for (unsigned j = 0; j < i; j++)
++            tu_embedded_sampler_heap_put(dev, shader->embedded_samplers[j]);
++         vk_free(&dev->vk.alloc, shader);
++         return NULL;
++      }
++   }
++
+    ir3_blob_read reader { blob, dev->compiler };
+    tu_shader_cache_process_blob(reader, shader);
+@@ -3558,4 +3902,6 @@ tu_shader_deserialize(struct vk_pipeline_cache *cache,
+    VkResult result = tu_upload_shader(dev, shader);
+    if (result != VK_SUCCESS) {
++      for (unsigned i = 0; i < shader->embedded_sampler_count; i++)
++         tu_embedded_sampler_heap_put(dev, shader->embedded_samplers[i]);
+       vk_free(&dev->vk.alloc, shader);
+       return NULL;
+@@ -3786,4 +4132,5 @@ tu_shader_create(struct tu_device *dev,
+                  struct tu_shader **shader_out,
+                  nir_shader *nir,
++                 const vk_sampler_state_array *embedded_samplers,
+                  const struct tu_shader_key *key,
+                  const struct tu_shader_info *info,
+@@ -3795,7 +4142,23 @@ tu_shader_create(struct tu_device *dev,
+ {
+-   struct tu_shader *shader = tu_shader_init(dev, key_data, key_size);
++   struct tu_shader *shader =
++      tu_shader_init(dev, embedded_samplers->sampler_count, key_data, key_size);
+ 
+    if (!shader)
+       return VK_ERROR_OUT_OF_HOST_MEMORY;
+ 
++   for (unsigned i = 0; i < embedded_samplers->sampler_count; i++) {
++      uint32_t descriptor[A6XX_TEX_SAMP_DWORDS];
++      /* Note: custom border color is not allowed with embedded samplers. */
++      TU_CALLX(dev, tu_get_sampler_descriptor)(dev,
++         &embedded_samplers->samplers[i], 0, descriptor);
++
++      VkResult result =
++         tu_embedded_sampler_heap_get(dev, descriptor,
++                                      &shader->embedded_samplers[i]);
++      if (result != VK_SUCCESS) {
++         tu_shader_destroy(dev, shader);
++         return result;
++      }
++   }
++
+    shader->per_layer_viewport = info->per_layer_viewport;
+@@ -3810,18 +4176,27 @@ tu_shader_create(struct tu_device *dev,
+       shader->fs.read_only_input_attachments = true;
+ 
+-   if (layout->num_api_sets != layout->num_sets)
+-      NIR_PASS(_, nir, tu_remap_desc_sets, layout);
++   if (layout) {
++      if (layout->num_api_sets != layout->num_sets)
++         NIR_PASS(_, nir, tu_remap_desc_sets, layout);
+ 
+-   for (unsigned i = 0; i < layout->num_sets; i++) {
+-      if (layout->set[i].layout) {
+-         shader->dynamic_descriptor_sizes[i] =
+-            layout->set[i].layout->dynamic_offset_size;
+-      } else {
+-         shader->dynamic_descriptor_sizes[i] = -1;
++      for (unsigned i = 0; i < layout->num_sets; i++) {
++         if (layout->set[i].layout) {
++            shader->dynamic_descriptor_sizes[i] =
++               layout->set[i].layout->dynamic_offset_size;
++         } else {
++            shader->dynamic_descriptor_sizes[i] = -1;
++         }
+       }
+    }
+ 
++   nir_lower_mem_access_bit_sizes_options mem_bit_size_options = {
++      .callback = push_const_size_align,
++      .modes = nir_var_mem_push_const,
++   };
++   NIR_PASS(_, nir, nir_lower_mem_access_bit_sizes, &mem_bit_size_options);
++
+    struct ir3_const_allocations const_allocs = {};
+    NIR_PASS(_, nir, tu_lower_io, dev, shader, ir3_key, layout,
++            key->descriptor_heap ? embedded_samplers : NULL,
+             key->read_only_input_attachments, key->dynamic_renderpass,
+             &const_allocs);
+@@ -3834,9 +4209,4 @@ tu_shader_create(struct tu_device *dev,
+    ir3_finalize_nir(dev->compiler, &nir_options, nir);
+ 
+-   /* This has to happen after finalizing, so that we know the final bitsize
+-    * after vectorizing.
+-    */
+-   NIR_PASS(_, nir, tu_nir_lower_ssbo_descriptor, dev);
+-
+    if (dev->physical_device->compiler_options.enable_ssbo_emulation) {
+       nir_lower_ssbo_options options = {
+@@ -3851,8 +4221,14 @@ tu_shader_create(struct tu_device *dev,
+          .dev = dev,
+          .shader = shader,
++         .descriptor_heap = key->descriptor_heap,
+       };
+       NIR_PASS(_, nir, tu_nir_lower_ssbo_address_size, &lower_ssbo_state);
+    }
+ 
++   /* This has to happen after finalizing, so that we know the final bitsize
++    * after vectorizing.
++    */
++   NIR_PASS(_, nir, tu_nir_lower_ssbo_descriptor, dev);
++
+    if (dev->physical_device->compiler_options.a2_alpha_fixup && shader->const_state.num_bindless_base_addresses) {
+       NIR_PASS(_, nir, tu_nir_lower_a2_alpha, shader, dev->compiler->info->props.load_shader_consts_via_preamble,
+@@ -4037,2 +4413,3 @@ tu_compile_shaders(struct tu_device *device,
+    VkResult result = VK_SUCCESS;
++   struct vk_sampler_state_array embedded_samplers[ARRAY_SIZE(info)] = {};
+    void *mem_ctx = ralloc_context(NULL);
+@@ -4047,5 +4424,6 @@ tu_compile_shaders(struct tu_device *device,
+ 
+       nir[stage] = tu_spirv_to_nir(device, mem_ctx, pipeline_flags,
+-                                   stage_info, &keys[stage], stage);
++                                   stage_info, &keys[stage],
++                                   &embedded_samplers[stage], stage);
+       if (!nir[stage]) {
+          result = VK_ERROR_OUT_OF_HOST_MEMORY;
+@@ -4174,6 +4552,7 @@ tu_compile_shaders(struct tu_device *device,
+ 
+       result = tu_shader_create(device,
+-                                &shaders[stage], nir[stage], &keys[stage],
+-                                &info[stage],
++                                &shaders[stage], nir[stage],
++                                &embedded_samplers[stage],
++                                &keys[stage], &info[stage],
+                                 &ir3_key, shader_blake3, sizeof(shader_blake3),
+                                 layout, !!nir_initial_disasm);
+@@ -4182,4 +4561,6 @@ tu_compile_shaders(struct tu_device *device,
+       }
+ 
++      vk_sampler_state_array_finish(&embedded_samplers[stage]);
++      embedded_samplers[stage] = {};
+       stage_feedbacks[stage].duration += os_time_get_nano() - stage_start;
+    }
+@@ -4200,4 +4581,5 @@ fail:
+          ralloc_free(nir_out[stage]);
+       }
++      vk_sampler_state_array_finish(&embedded_samplers[stage]);
+    }
+ 
+@@ -4260,5 +4642,5 @@ tu_empty_shader_create(struct tu_device *dev,
+                        mesa_shader_stage stage)
+ {
+-   struct tu_shader *shader = tu_shader_init(dev, NULL, 0);
++   struct tu_shader *shader = tu_shader_init(dev, 0, NULL, 0);
+ 
+    if (!shader)
+@@ -4282,5 +4664,5 @@ tu_empty_shader_create(struct tu_device *dev,
+    struct tu_cs sub_cs;
+    tu_cs_begin_sub_stream(&shader->cs, 32, &sub_cs);
+-   TU_CALLX(dev, tu6_emit_variant)(&sub_cs, stage, NULL, &pvtmem_config, 0, 0);
++   TU_CALLX(dev, tu6_emit_variant)(&sub_cs, stage, NULL, NULL, &pvtmem_config, 0, 0, 0);
+    shader->state = tu_cs_end_draw_state(&shader->cs, &sub_cs);
+ 
+@@ -4302,5 +4684,5 @@ tu_empty_fs_create(struct tu_device *dev, struct tu_shader **shader,
+                                          "noop_fs");
+ 
+-   *shader = tu_shader_init(dev, NULL, 0);
++   *shader = tu_shader_init(dev, 0, NULL, 0);
+    if (!*shader)
+       return VK_ERROR_OUT_OF_HOST_MEMORY;
+@@ -4279,4 +4658,9 @@ tu_shader_destroy(struct tu_device *dev,
+       ralloc_free(const_cast<struct ir3_shader_variant *>(shader->safe_const_variant));
+ 
++   for (unsigned i = 0; i < shader->embedded_sampler_count; i++) {
++      if (shader->embedded_samplers[i])
++         tu_embedded_sampler_heap_put(dev, shader->embedded_samplers[i]);
++   }
++
+    vk_free(&dev->vk.alloc, shader);
+ }
+diff --git a/src/freedreno/vulkan/tu_shader.h b/src/freedreno/vulkan/tu_shader.h
+index 1cb5c47f..85de0917 100644
+--- a/src/freedreno/vulkan/tu_shader.h
++++ b/src/freedreno/vulkan/tu_shader.h
+@@ -58,4 +58,5 @@ struct tu_const_state
+    struct ir3_driver_ubo inline_uniforms_ubo;
+    struct ir3_driver_ubo bindless_base_addrs_ubo;
++   struct ir3_driver_ubo embedded_sampler_ubo;
+ };
+ 
+@@ -92,4 +93,7 @@ struct tu_shader
+    bool per_layer_viewport;
+ 
++   unsigned embedded_sampler_count;
++   struct tu_embedded_sampler **embedded_samplers;
++
+    union {
+       struct {
+@@ -142,5 +146,6 @@ struct tu_shader_key {
+    bool custom_resolve : 1;
+    bool emulate_alpha_to_coverage : 1;
+-   uint32_t padding : 23;
++   bool descriptor_heap : 1;
++   uint32_t padding : 22;
+ 
+    enum ir3_wavesize_option api_wavesize, real_wavesize;
+@@ -191,4 +196,5 @@ tu_spirv_to_nir(struct tu_device *dev,
+                 const VkPipelineShaderStageCreateInfo *stage_info,
+                 const struct tu_shader_key *key,
++                struct vk_sampler_state_array *embedded_samplers_out,
+                 mesa_shader_stage stage);
+ 
+@@ -205,6 +211,8 @@ void
+ tu6_emit_xs_constants(struct tu_cs *cs,
+                       mesa_shader_stage stage,
++                      const struct ir3_driver_ubo *embedded_sampler_ubo,
+                       const struct ir3_shader_variant *xs,
+-                      uint64_t binary_iova);
++                      uint64_t binary_iova,
++                      uint64_t embedded_sampler_iova);
+ 
+ template <chip CHIP>
+@@ -240,4 +248,5 @@ tu_shader_create(struct tu_device *dev,
+                  struct tu_shader **shader_out,
+                  nir_shader *nir,
++                 const vk_sampler_state_array *embedded_samplers,
+                  const struct tu_shader_key *key,
+                  const struct tu_shader_info *shader_info,
+diff --git a/src/freedreno/vulkan/tu_util.cc b/src/freedreno/vulkan/tu_util.cc
+index aa11946d..48138b1f 100644
+--- a/src/freedreno/vulkan/tu_util.cc
++++ b/src/freedreno/vulkan/tu_util.cc
+@@ -61,4 +61,8 @@ static const struct debug_control tu_debug_options[] = {
+ };
+ 
++static const struct debug_control tu_experimental_options[] = {
++   {"descriptor_heap", TU_EXPERIMENTAL_DESCRIPTOR_HEAP },
++};
++
+ /*
+  * The runtime debug flags are a subset of the debug flags that can be set at
+@@ -131,4 +135,5 @@ tu_env_init_once(void)
+ {
+    tu_env.start_debug = tu_env.debug = parse_debug_string(os_get_option("TU_DEBUG"), tu_debug_options);
++   tu_env.experimental = parse_debug_string(os_get_option("TU_EXPERIMENTAL"), tu_experimental_options);
+ 
+    if (TU_DEBUG(STARTUP))
+diff --git a/src/freedreno/vulkan/tu_util.h b/src/freedreno/vulkan/tu_util.h
+index c212db40..7831d69e 100644
+--- a/src/freedreno/vulkan/tu_util.h
++++ b/src/freedreno/vulkan/tu_util.h
+@@ -78,7 +78,15 @@ enum tu_debug_flags : uint64_t
+ };
+ 
++#define TU_EXPERIMENTAL(name) unlikely(tu_env.experimental & TU_EXPERIMENTAL_##name)
++
++enum tu_experimental_flags : uint64_t
++{
++   TU_EXPERIMENTAL_DESCRIPTOR_HEAP = BITFIELD64_BIT(0),
++};
++
+ struct tu_env {
+     std::atomic<uint64_t> debug;
+     uint64_t start_debug;
++    uint64_t experimental;
+ };
+ 
+diff --git a/src/vulkan/runtime/vk_nir_lower_descriptor_heaps.h b/src/vulkan/runtime/vk_nir_lower_descriptor_heaps.h
+index 0e03953e..81c029f1 100644
+--- a/src/vulkan/runtime/vk_nir_lower_descriptor_heaps.h
++++ b/src/vulkan/runtime/vk_nir_lower_descriptor_heaps.h
+@@ -11,4 +11,8 @@
+ #include "util/mesa-blake3.h"
+ 
++#ifdef __cplusplus
++extern "C" {
++#endif
++
+ static inline const VkDescriptorSetAndBindingMappingEXT *
+ vk_descriptor_heap_mapping(const VkShaderDescriptorSetAndBindingMappingInfoEXT *info,
+@@ -82,3 +86,7 @@ bool vk_nir_lower_descriptor_heaps(
+    struct vk_sampler_state_array *embedded_samplers_out);
+ 
++#ifdef __cplusplus
++} /* extern "C" */
++#endif
++
+ #endif

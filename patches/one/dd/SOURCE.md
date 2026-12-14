@@ -29,3 +29,26 @@ find `mesa_edit.py` and `aimapper/` the same way. Used with the authors' permiss
 
 Droid-Deck/Drivers is GPL-3.0 as a repository; `aimapper/u_gralloc_aimapper.c` carries
 `SPDX-License-Identifier: MIT`.
+
+## Added 2026-12-13 from DD-Turnip v1.6.0 (Droid-Deck/Drivers `1b1de9b50`, Mesa `dbfb907d`)
+
+Copied unchanged; applied by `one_fixes.py` (`dd_v160()`), after the A850 parts, in DD's order.
+
+| File | What it fixes | Builds | Author |
+|---|---|---|---|
+| tu/0003-tu-release-oversized-cs-bos-on-reset.patch | command stream memory no longer grows without end (CS2 ~150 MiB/min) | all | xlulx (Droid-Deck/Drivers #40) |
+| scripts/tu_serialized_retained_nir.py + tu/0002-tu-keep-retained-lto-nir-serialized.patch | retained link-time optimization NIR kept serialized (CS2 crash on Android) | all | xlulx (#38) |
+| tu/0004-tu-map-pipeline-layout-sets-to-hardware-slots.patch | layouts with more sets than hardware slots: no corruption or hang | all | maxjivi05 (#55) |
+| tu/0005-tu-a8xx-a2-alpha-precision.patch | 2-bit alpha of A2B10G10R10 formats (run-time check: A8xx under KGSL) | all (A8xx at run time) | maxjivi05 (#50), from Igalia MR 45973 |
+| tu/0006-tu-expose-device-local-only-memory-type.patch | device-local-only memory type for native Vulkan (off for DXVK, vkd3d, zink, ANGLE, Android framework) | all | maxjivi05 (#55) |
+| scripts/linux_gralloc_exports.py | exported colour images backed by DroidDeck compositor display buffers (zero-copy), when DroidDeck's socket exists | Android, Linux | MaxsTechReview (#26, #45) |
+| tu/0007-tu-ext-descriptor-heap.patch | VK_EXT_descriptor_heap behind TU_EXPERIMENTAL=descriptor_heap | all | Connor Abbott (Mesa MR 45146, rebased in #56) |
+| tu/0008-tu-64byte-ssbo-only-with-descriptor-heap.patch | 64-byte SSBO descriptors only when the heap is on | all | maxjivi05 (#56) |
+| linux/0009-tu-mesh-setup-embedded-samplers.patch | mesh setup shader gets 0007's embedded samplers (needed wherever mesh shader emulation is built: every build here) | all | Connor Abbott (#56) |
+| linux/0008-tu-kgsl-allow-khr-display.patch | KGSL GPU stays visible when an app enables VK_KHR_display | Linux, Wayland | maxjivi05 (#53) |
+| linux/0007-dd-game-frame-acquire.patch | opt-in acquire fences for DroidDeck's nested Wayland compositor | Linux | Kurt Himebauch (#48) |
+
+Not taken from v1.6.0: `scripts/apply_a830_indexed_draw_split.py` (Mesa has its own fix since MR 47305),
+`scripts/autotune_bandwidth.py` and `scripts/a8xx_sp_hysteresis.py` (measured, no gain), `scripts/fix_a8xx_dev_info.py`
+and `scripts/apply_a8xx_gpus.py` (we have the same changes; DD's would add duplicates), `scripts/apply_a850_draw_params.py`
+(= our `a850_draw_param_sysvals.py`), `scripts/android_ndk_compat.py` (same edits in build_turnip.sh).

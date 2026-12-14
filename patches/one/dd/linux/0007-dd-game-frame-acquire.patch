@@ -1,0 +1,522 @@
+diff --git a/src/vulkan/wsi/droiddeck-game-frame-acquire-v1.xml b/src/vulkan/wsi/droiddeck-game-frame-acquire-v1.xml
+new file mode 100644
+index 0000000..7e81339
+--- /dev/null
++++ b/src/vulkan/wsi/droiddeck-game-frame-acquire-v1.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<protocol name="droiddeck_game_frame_acquire_v1">
++  <interface name="droiddeck_game_frame_acquire_v1" version="1">
++    <description summary="acquire fence for a nested game surface">
++      This opt-in interface accompanies the next commit with a new buffer.
++      Submit the request after attaching the matching buffer and before
++      committing the surface. Clients must omit the request when no sync_file
++      is available. This interface does not change wl_buffer release semantics.
++    </description>
++    <request name="set_acquire_fence">
++      <arg name="surface" type="object" interface="wl_surface"/>
++      <arg name="buffer" type="object" interface="wl_buffer"/>
++      <arg name="fence" type="fd"/>
++    </request>
++  </interface>
++</protocol>
+diff --git a/src/vulkan/wsi/meson.build b/src/vulkan/wsi/meson.build
+index 403da70..27fc234 100644
+--- a/src/vulkan/wsi/meson.build
++++ b/src/vulkan/wsi/meson.build
+@@ -17,6 +17,7 @@ endif
+ 
+ if with_platform_wayland
+   files_vulkan_wsi += files('wsi_common_wayland.c')
++  files_vulkan_wsi += mod_wl.scan_xml('droiddeck-game-frame-acquire-v1.xml', include_core_only : false)
+   files_vulkan_wsi += wp_files['fifo-v1']
+   files_vulkan_wsi += wp_files['commit-timing-v1']
+   files_vulkan_wsi += wp_files['linux-dmabuf-v1']
+diff --git a/src/vulkan/wsi/wsi_common.c b/src/vulkan/wsi/wsi_common.c
+index 0a261f2..bcf95fc 100644
+--- a/src/vulkan/wsi/wsi_common.c
++++ b/src/vulkan/wsi/wsi_common.c
+@@ -156,6 +156,10 @@ wsi_device_init(struct wsi_device *wsi,
+       if (esp.externalSemaphoreFeatures &
+           VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT)
+          wsi->semaphore_export_handle_types |= handle_type;
++      if (handle_type == VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT)
++         wsi->dd_acquire_sync_fd_supported =
++            (esp.externalSemaphoreFeatures & VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT) &&
++            (esp.compatibleHandleTypes & handle_type);
+ 
+       VkSemaphoreTypeCreateInfo timeline_tci = {
+          .sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO,
+@@ -1033,6 +1037,10 @@ wsi_destroy_image(const struct wsi_swapchain *chain,
+       close(image->dma_buf_fd);
+ #endif
+ 
++   if (image->dd_acquire_semaphore != VK_NULL_HANDLE)
++      wsi->DestroySemaphore(chain->device, image->dd_acquire_semaphore,
++                            &chain->alloc);
++
+    if (image->explicit_sync[WSI_ES_ACQUIRE].semaphore) {
+ #if HAVE_LIBDRM
+       wsi_destroy_image_explicit_sync_drm(chain, image);
+@@ -2394,10 +2402,11 @@ static VkResult
+ wsi_queue_submit2_unordered(const struct wsi_device *wsi,
+                             struct vk_queue *queue,
+                             const VkSubmitInfo2 *info,
++                            bool require_queue_order,
+                             uint32_t fence_count,
+                             const VkFence *fences)
+ {
+-   if (!wsi->disable_unordered_submits &&
++   if (!require_queue_order && !wsi->disable_unordered_submits &&
+        info->commandBufferInfoCount == 0 &&
+        queue->base.device->copy_sync_payloads != NULL) {
+       /* This helper is unordered so if there are no command buffers, we can
+@@ -2434,7 +2443,8 @@ wsi_queue_submit2_unordered(const struct wsi_device *wsi,
+ struct wsi_image_signal_info {
+    uint64_t present_id;
+    uint32_t semaphore_count;
+-   VkSemaphoreSubmitInfo semaphore_infos[2];
++   VkSemaphoreSubmitInfo semaphore_infos[3];
++   bool dd_acquire_signal;
+    uint32_t fence_count;
+    VkFence fences[2];
+ };
+@@ -2461,6 +2471,60 @@ wsi_image_signal_info_add_fence(struct wsi_image_signal_info *info,
+    info->fences[info->fence_count++] = fence;
+ }
+ 
++static bool
++wsi_prepare_dd_acquire(const struct wsi_swapchain *chain,
++                       struct wsi_image *image)
++{
++   if (image->dd_acquire_semaphore == VK_NULL_HANDLE) {
++      const VkExportSemaphoreCreateInfo export_info = {
++         .sType = VK_STRUCTURE_TYPE_EXPORT_SEMAPHORE_CREATE_INFO,
++         .handleTypes = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT,
++      };
++      const VkSemaphoreCreateInfo info = {
++         .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
++         .pNext = &export_info,
++      };
++      VkSemaphore semaphore;
++      if (chain->wsi->CreateSemaphore(chain->device, &info, &chain->alloc,
++                                     &semaphore) != VK_SUCCESS)
++         return false;
++      image->dd_acquire_semaphore = semaphore;
++      image->dd_acquire_reusable = true;
++   }
++
++   if (!image->dd_acquire_reusable)
++      return false;
++
++   /* Submission or export failure can leave a signal pending. Don't reuse
++    * that semaphore; its image still owns it until swapchain teardown.
++    */
++   image->dd_acquire_reusable = false;
++   return true;
++}
++
++static int
++wsi_export_dd_acquire(const struct wsi_swapchain *chain,
++                      struct wsi_image *image)
++{
++   const VkSemaphoreGetFdInfoKHR info = {
++      .sType = VK_STRUCTURE_TYPE_SEMAPHORE_GET_FD_INFO_KHR,
++      .semaphore = image->dd_acquire_semaphore,
++      .handleType = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT,
++   };
++   int fd = -1;
++   VkResult result = chain->wsi->GetSemaphoreFdKHR(chain->device, &info, &fd);
++   /* Successful sync-file export consumes the payload, even for -1. */
++   image->dd_acquire_reusable = result == VK_SUCCESS;
++   if (result != VK_SUCCESS) {
++#ifndef _WIN32
++      if (fd >= 0)
++         close(fd);
++#endif
++      return -1;
++   }
++   return fd;
++}
++
+ VkResult
+ wsi_common_queue_present(const struct wsi_device *wsi,
+                          struct vk_queue *queue,
+@@ -2672,6 +2736,17 @@ wsi_common_queue_present(const struct wsi_device *wsi,
+          wsi_image_signal_info_add_semaphore(&image_signal_infos[i], sem_info);
+       }
+ 
++      if (results[i] == VK_SUCCESS && swapchain->queue_present_with_acquire_fd &&
++          wsi_prepare_dd_acquire(swapchain, image)) {
++         const VkSemaphoreSubmitInfo sem_info = {
++            .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
++            .stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
++            .semaphore = image->dd_acquire_semaphore,
++         };
++         wsi_image_signal_info_add_semaphore(&image_signal_infos[i], sem_info);
++         image_signal_infos[i].dd_acquire_signal = true;
++      }
++
+       uint64_t present_id = 0;
+       if (present_ids && present_ids->pPresentIds)
+          present_id = present_ids->pPresentIds[i];
+@@ -2723,6 +2798,7 @@ wsi_common_queue_present(const struct wsi_device *wsi,
+                   pPresentInfo->swapchainCount *
+                   ARRAY_SIZE(image_signal_infos[0].fences));
+       uint32_t command_buffer_count = 0, signal_semaphore_count = 0, fence_count = 0;
++      bool require_queue_order = false;
+ 
+       for (uint32_t i = 0; i < pPresentInfo->swapchainCount; i++) {
+          VK_FROM_HANDLE(wsi_swapchain, swapchain, pPresentInfo->pSwapchains[i]);
+@@ -2748,6 +2824,14 @@ wsi_common_queue_present(const struct wsi_device *wsi,
+          if (results[i] != VK_SUCCESS)
+             continue;
+ 
++         /* Do not copy wait payloads around the render queue for a fenced
++          * present. This includes the hand-off to a separate blit queue:
++          * the final fence must cover earlier render work even without an
++          * application wait semaphore.
++          */
++         const bool dd_acquire_signal = image_signal_infos[i].dd_acquire_signal;
++         require_queue_order |= dd_acquire_signal;
++
+          /* If we're blitting on another swapchain, just signal the blit
+           * semaphore for now.
+           */
+@@ -2769,7 +2853,8 @@ wsi_common_queue_present(const struct wsi_device *wsi,
+ 
+             signal_semaphore_infos[signal_semaphore_count++] = (VkSemaphoreSubmitInfo) {
+                .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
+-               .stageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT,
++               .stageMask = dd_acquire_signal ? VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT :
++                                               VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+                .semaphore = swapchain->blit.semaphores[image_index],
+             };
+             continue;
+@@ -2801,6 +2886,7 @@ wsi_common_queue_present(const struct wsi_device *wsi,
+          .pSignalSemaphoreInfos = signal_semaphore_infos,
+       };
+       VkResult result = wsi_queue_submit2_unordered(wsi, queue, &submit_info,
++                                                    require_queue_order,
+                                                     fence_count, fences);
+       if (result != VK_SUCCESS) {
+          /* If this failed, everything failed */
+@@ -2863,6 +2949,7 @@ wsi_common_queue_present(const struct wsi_device *wsi,
+       };
+       results[i] = wsi_queue_submit2_unordered(wsi, swapchain->blit.queue,
+                                                &submit_info,
++                                               image_signal_infos[i].dd_acquire_signal,
+                                                image_signal_infos[i].fence_count,
+                                                image_signal_infos[i].fences);
+    }
+@@ -2920,9 +3007,20 @@ wsi_common_queue_present(const struct wsi_device *wsi,
+       if (regions && regions->pRegions)
+          region = &regions->pRegions[i];
+ 
+-      results[i] = swapchain->queue_present(swapchain, image_index,
+-                                            image_signal_infos[i].present_id,
+-                                            region);
++      if (swapchain->queue_present_with_acquire_fd) {
++         int fd = image_signal_infos[i].dd_acquire_signal ?
++                  wsi_export_dd_acquire(swapchain, image) : -1;
++         results[i] = swapchain->queue_present_with_acquire_fd(
++            swapchain, image_index, image_signal_infos[i].present_id, region, fd);
++#ifndef _WIN32
++         if (fd >= 0)
++            close(fd);
++#endif
++      } else {
++         results[i] = swapchain->queue_present(swapchain, image_index,
++                                               image_signal_infos[i].present_id,
++                                               region);
++      }
+       if (results[i] != VK_SUCCESS && results[i] != VK_SUBOPTIMAL_KHR)
+          continue;
+ 
+diff --git a/src/vulkan/wsi/wsi_common.h b/src/vulkan/wsi/wsi_common.h
+index fef8aee..b253a09 100644
+--- a/src/vulkan/wsi/wsi_common.h
++++ b/src/vulkan/wsi/wsi_common.h
+@@ -70,6 +70,7 @@ struct wsi_device {
+    VkPhysicalDevicePCIBusInfoPropertiesEXT pci_bus_info;
+ 
+    VkExternalSemaphoreHandleTypeFlags semaphore_export_handle_types;
++   bool dd_acquire_sync_fd_supported;
+    VkExternalSemaphoreHandleTypeFlags timeline_semaphore_export_handle_types;
+ 
+    bool has_import_memory_host;
+diff --git a/src/vulkan/wsi/wsi_common_private.h b/src/vulkan/wsi/wsi_common_private.h
+index 58b592a..0fbbeab 100644
+--- a/src/vulkan/wsi/wsi_common_private.h
++++ b/src/vulkan/wsi/wsi_common_private.h
+@@ -178,6 +178,9 @@ struct wsi_image {
+    bool acquired;
+    uint64_t present_serial;
+ 
++   VkSemaphore dd_acquire_semaphore;
++   bool dd_acquire_reusable;
++
+    struct wsi_image_explicit_sync_timeline explicit_sync[WSI_ES_COUNT];
+ 
+ #ifndef _WIN32
+@@ -311,6 +314,11 @@ struct wsi_swapchain {
+                              uint32_t image_index,
+                              uint64_t present_id,
+                              const VkPresentRegionKHR *damage);
++   VkResult (*queue_present_with_acquire_fd)(struct wsi_swapchain *swap_chain,
++                                             uint32_t image_index,
++                                             uint64_t present_id,
++                                             const VkPresentRegionKHR *damage,
++                                             int acquire_fd);
+    VkResult (*wait_for_present)(struct wsi_swapchain *swap_chain,
+                                 uint64_t present_id,
+                                 uint64_t timeout);
+diff --git a/src/vulkan/wsi/wsi_common_wayland.c b/src/vulkan/wsi/wsi_common_wayland.c
+index 1d69e0b..d375a10 100644
+--- a/src/vulkan/wsi/wsi_common_wayland.c
++++ b/src/vulkan/wsi/wsi_common_wayland.c
+@@ -43,6 +43,7 @@
+ #include "vk_util.h"
+ #include "wsi_common_entrypoints.h"
+ #include "wsi_common_private.h"
++#include "droiddeck-game-frame-acquire-v1-client-protocol.h"
+ #include "fifo-v1-client-protocol.h"
+ #include "commit-timing-v1-client-protocol.h"
+ #include "linux-dmabuf-v1-client-protocol.h"
+@@ -52,6 +53,7 @@
+ #include "color-management-v1-client-protocol.h"
+ 
+ #include <util/cnd_monotonic.h>
++#include <util/u_debug.h>
+ #include <util/compiler.h>
+ #include <util/hash_table.h>
+ #include <util/timespec.h>
+@@ -113,6 +115,9 @@ struct wsi_wl_display {
+    struct zwp_linux_dmabuf_feedback_v1 *wl_dmabuf_feedback;
+    struct wp_tearing_control_manager_v1 *tearing_control_manager;
+    struct wp_linux_drm_syncobj_manager_v1 *wl_syncobj;
++   struct droiddeck_game_frame_acquire_v1 *dd_game_frame_acquire;
++   uint32_t dd_game_frame_acquire_global;
++   bool dd_game_frame_acquire_opt_in;
+ 
+    struct wp_color_manager_v1 *color_manager;
+ 
+@@ -266,6 +271,23 @@ wsi_wl_use_explicit_sync(struct wsi_wl_display *display, struct wsi_device *devi
+           display->wl_syncobj != NULL;
+ }
+ 
++static bool
++wsi_wl_dd_acquire_opt_in(const struct wsi_device *wsi,
++                         bool swapchain_display, bool sw)
++{
++   return swapchain_display && !sw && wsi->dd_acquire_sync_fd_supported &&
++          wsi->GetSemaphoreFdKHR &&
++          debug_get_bool_option("DROIDDECK_GAME_FRAME_ACQUIRE", false);
++}
++
++static bool
++wsi_wl_dd_acquire_can_bind(struct wsi_wl_display *display, struct wsi_device *wsi)
++{
++   return display->dd_game_frame_acquire_opt_in &&
++          display->dd_game_frame_acquire_global && display->wl_dmabuf &&
++          !wsi_wl_use_explicit_sync(display, wsi);
++}
++
+ enum wsi_wl_fmt_flag {
+    WSI_WL_FMT_ALPHA = 1 << 0,
+    WSI_WL_FMT_OPAQUE = 1 << 1,
+@@ -1577,6 +1599,11 @@ registry_handle_global(void *data, struct wl_registry *registry,
+       }
+    }
+ 
++   if (display->dd_game_frame_acquire_opt_in && version >= 1 &&
++       !display->dd_game_frame_acquire_global &&
++       strcmp(interface, droiddeck_game_frame_acquire_v1_interface.name) == 0)
++      display->dd_game_frame_acquire_global = name;
++
+    if (strcmp(interface, wp_presentation_interface.name) == 0) {
+       display->wp_presentation_notwrapped =
+          wl_registry_bind(registry, name, &wp_presentation_interface,
+@@ -1611,9 +1638,15 @@ static void
+ registry_handle_global_remove(void *data, struct wl_registry *registry,
+                               uint32_t name)
+ {
+-#ifdef WL_FIXES_ACK_GLOBAL_REMOVE
+    struct wsi_wl_display *display = data;
++   if (display->dd_game_frame_acquire_global == name) {
++      if (display->dd_game_frame_acquire)
++         droiddeck_game_frame_acquire_v1_destroy(display->dd_game_frame_acquire);
++      display->dd_game_frame_acquire = NULL;
++      display->dd_game_frame_acquire_global = 0;
++   }
+ 
++#ifdef WL_FIXES_ACK_GLOBAL_REMOVE
+    if (display->wl_fixes && wl_fixes_get_version(display->wl_fixes) >= WL_FIXES_ACK_GLOBAL_REMOVE_SINCE_VERSION) {
+       wl_fixes_ack_global_remove(display->wl_fixes, registry, name);
+    }
+@@ -1646,6 +1679,8 @@ wsi_wl_display_finish(struct wsi_wl_display *display)
+       wp_linux_drm_syncobj_manager_v1_destroy(display->wl_syncobj);
+    if (display->wl_dmabuf)
+       zwp_linux_dmabuf_v1_destroy(display->wl_dmabuf);
++   if (display->dd_game_frame_acquire)
++      droiddeck_game_frame_acquire_v1_destroy(display->dd_game_frame_acquire);
+    if (display->wp_presentation_notwrapped)
+       wp_presentation_destroy(display->wp_presentation_notwrapped);
+    if (display->fifo_manager)
+@@ -1667,7 +1702,7 @@ wsi_wl_display_init(struct wsi_wayland *wsi_wl,
+                     struct wsi_wl_display *display,
+                     struct wl_display *wl_display,
+                     bool get_format_list, bool sw,
+-                    const char *queue_name)
++                    const char *queue_name, bool swapchain_display)
+ {
+    VkResult result = VK_SUCCESS;
+    memset(display, 0, sizeof(*display));
+@@ -1679,6 +1714,8 @@ wsi_wl_display_init(struct wsi_wayland *wsi_wl,
+    display->wsi_wl = wsi_wl;
+    display->wl_display = wl_display;
+    display->sw = sw;
++   display->dd_game_frame_acquire_opt_in =
++      wsi_wl_dd_acquire_opt_in(wsi_wl->wsi, swapchain_display, sw);
+ 
+    display->queue = wl_display_create_queue_with_name(wl_display, queue_name);
+    if (!display->queue) {
+@@ -1713,6 +1750,15 @@ wsi_wl_display_init(struct wsi_wayland *wsi_wl,
+       goto fail_registry;
+    }
+ 
++   /* Prefer standard syncobj. A capability-only query must not create an
++    * object with connection lifetime on an otherwise unrelated surface.
++    */
++   if (wsi_wl_dd_acquire_can_bind(display, wsi_wl->wsi)) {
++      display->dd_game_frame_acquire =
++         wl_registry_bind(registry, display->dd_game_frame_acquire_global,
++                          &droiddeck_game_frame_acquire_v1_interface, 1);
++   }
++
+    /* Caller doesn't expect us to query formats/modifiers, so return */
+    if (!get_format_list)
+       goto out;
+@@ -1843,7 +1889,7 @@ wsi_wl_display_create(struct wsi_wayland *wsi, struct wl_display *wl_display,
+       return VK_ERROR_OUT_OF_HOST_MEMORY;
+ 
+    VkResult result = wsi_wl_display_init(wsi, display, wl_display, true,
+-                                         sw, "mesa vk display queue");
++                                         sw, "mesa vk display queue", true);
+    if (result != VK_SUCCESS) {
+       vk_free(wsi->alloc, display);
+       return result;
+@@ -1885,7 +1931,7 @@ wsi_GetPhysicalDeviceWaylandPresentationSupportKHR(VkPhysicalDevice physicalDevi
+ 
+    struct wsi_wl_display display;
+    VkResult ret = wsi_wl_display_init(wsi, &display, wl_display, false,
+-                                      wsi_device->sw, "mesa presentation support query");
++                                      wsi_device->sw, "mesa presentation support query", false);
+    if (ret == VK_SUCCESS)
+       wsi_wl_display_finish(&display);
+ 
+@@ -1961,7 +2007,7 @@ wsi_wl_surface_get_capabilities(VkIcdSurfaceBase *icd_surface,
+ 
+    if (!wsi_wl_surface->display) {
+       if (wsi_wl_display_init(wsi, &temp_display, surface->display, true,
+-                              wsi_device->sw, "mesa image count query"))
++                              wsi_device->sw, "mesa image count query", false))
+          return VK_ERROR_SURFACE_LOST_KHR;
+       display = &temp_display;
+    }
+@@ -2018,7 +2064,7 @@ wsi_wl_surface_check_presentation(VkIcdSurfaceBase *icd_surface,
+    struct wsi_wl_display display;
+ 
+    if (wsi_wl_display_init(wsi, &display, surface->display, true,
+-                           wsi_device->sw, "mesa check wp_presentation"))
++                           wsi_device->sw, "mesa check wp_presentation", false))
+       return VK_ERROR_SURFACE_LOST_KHR;
+ 
+    if (has_wp_presentation)
+@@ -2052,7 +2098,7 @@ wsi_wl_surface_get_present_modes(VkIcdSurfaceBase *icd_surface,
+ 
+    struct wsi_wl_display display;
+    if (wsi_wl_display_init(wsi, &display, surface->display, true,
+-                           wsi_device->sw, "mesa present modes query"))
++                           wsi_device->sw, "mesa present modes query", false))
+       return VK_ERROR_SURFACE_LOST_KHR;
+ 
+    VkPresentModeKHR present_modes[WSI_WL_MAX_PRESENT_MODES];
+@@ -2284,7 +2330,7 @@ wsi_wl_surface_get_formats(VkIcdSurfaceBase *icd_surface,
+ 
+    struct wsi_wl_display display;
+    if (wsi_wl_display_init(wsi, &display, surface->display, true,
+-                           wsi_device->sw, "mesa formats query"))
++                           wsi_device->sw, "mesa formats query", false))
+       return VK_ERROR_SURFACE_LOST_KHR;
+ 
+    VK_OUTARRAY_MAKE_TYPED(VkSurfaceFormatKHR, out,
+@@ -2329,7 +2375,7 @@ wsi_wl_surface_get_formats2(VkIcdSurfaceBase *icd_surface,
+ 
+    struct wsi_wl_display display;
+    if (wsi_wl_display_init(wsi, &display, surface->display, true,
+-                           wsi_device->sw, "mesa formats2 query"))
++                           wsi_device->sw, "mesa formats2 query", false))
+       return VK_ERROR_SURFACE_LOST_KHR;
+ 
+    VK_OUTARRAY_MAKE_TYPED(VkSurfaceFormat2KHR, out,
+@@ -3398,10 +3444,11 @@ set_timestamp(struct wsi_wl_swapchain *chain,
+ }
+ 
+ static VkResult
+-wsi_wl_swapchain_queue_present(struct wsi_swapchain *wsi_chain,
+-                               uint32_t image_index,
+-                               uint64_t present_id,
+-                               const VkPresentRegionKHR *damage)
++wsi_wl_swapchain_queue_present_with_acquire_fd(struct wsi_swapchain *wsi_chain,
++                                               uint32_t image_index,
++                                               uint64_t present_id,
++                                               const VkPresentRegionKHR *damage,
++                                               int acquire_fd)
+ {
+    struct wsi_wl_swapchain *chain = (struct wsi_wl_swapchain *)wsi_chain;
+    bool timestamped = false;
+@@ -3469,8 +3516,12 @@ wsi_wl_swapchain_queue_present(struct wsi_swapchain *wsi_chain,
+    }
+ 
+    assert(image_index < chain->base.image_count);
+-   wl_surface_attach(wsi_wl_surface->wayland_surface.wrapper,
+-                     chain->images[image_index].wayland_buffer.buffer, 0, 0);
++   struct wl_buffer *buffer = chain->images[image_index].wayland_buffer.buffer;
++   wl_surface_attach(wsi_wl_surface->wayland_surface.wrapper, buffer, 0, 0);
++   if (acquire_fd >= 0 && wsi_wl_surface->display->dd_game_frame_acquire)
++      droiddeck_game_frame_acquire_v1_set_acquire_fence(
++         wsi_wl_surface->display->dd_game_frame_acquire,
++         wsi_wl_surface->wayland_surface.wrapper, buffer, acquire_fd);
+ 
+    if (wl_surface_get_version(wsi_wl_surface->wayland_surface.wrapper) >= WL_SURFACE_DAMAGE_BUFFER_SINCE_VERSION) {
+       if (damage && damage->pRectangles && damage->rectangleCount > 0) {
+@@ -3637,6 +3688,16 @@ wsi_wl_swapchain_queue_present(struct wsi_swapchain *wsi_chain,
+    return VK_SUCCESS;
+ }
+ 
++static VkResult
++wsi_wl_swapchain_queue_present(struct wsi_swapchain *chain,
++                              uint32_t image_index,
++                              uint64_t present_id,
++                              const VkPresentRegionKHR *damage)
++{
++   return wsi_wl_swapchain_queue_present_with_acquire_fd(
++      chain, image_index, present_id, damage, -1);
++}
++
+ static void
+ buffer_handle_release(void *data, struct wl_buffer *buffer)
+ {
+@@ -4058,6 +4119,11 @@ wsi_wl_surface_create_swapchain(VkIcdSurfaceBase *icd_surface,
+                                   ? wsi_wl_swapchain_acquire_next_image_explicit
+                                   : wsi_wl_swapchain_acquire_next_image_implicit;
+    chain->base.queue_present = wsi_wl_swapchain_queue_present;
++   if (buffer_type == WSI_WL_BUFFER_NATIVE &&
++       !chain->base.image_info.explicit_sync &&
++       wsi_wl_surface->display->dd_game_frame_acquire)
++      chain->base.queue_present_with_acquire_fd =
++         wsi_wl_swapchain_queue_present_with_acquire_fd;
+    chain->base.release_images = wsi_wl_swapchain_release_images;
+    chain->base.set_present_mode = wsi_wl_swapchain_set_present_mode;
+    chain->base.set_timing_request = wsi_wl_swapchain_set_timing_request;

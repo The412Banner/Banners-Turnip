@@ -1,0 +1,26 @@
+From 45721334d72acb51212221f10b83cdcd6bb873d2 Mon Sep 17 00:00:00 2001
+From: maxjivi05 <maxjividen@gmail.com>
+Date: Sun, 13 Dec 2026 09:42:07 -0500
+Subject: [PATCH] tu: use 64-byte SSBO descriptors only with the descriptor
+ heap
+
+---
+ src/freedreno/vulkan/tu_device.cc | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/src/freedreno/vulkan/tu_device.cc b/src/freedreno/vulkan/tu_device.cc
+index ed1a40db..48674040 100644
+--- a/src/freedreno/vulkan/tu_device.cc
++++ b/src/freedreno/vulkan/tu_device.cc
+@@ -2040,6 +2040,8 @@ tu_init_dri_options(struct tu_instance *instance)
+       instance->drirc.perf.allow_concurrent_binning = false;
+    if (TU_DEBUG(FORCE_CONCURRENT_BINNING))
+       instance->drirc.perf.allow_concurrent_binning = true;
++   if (!TU_EXPERIMENTAL(DESCRIPTOR_HEAP))
++      instance->drirc.misc.enable_64byte_ssbo = false;
+ }
+ 
+ static uint32_t instance_count = 0;
+-- 
+2.43.0
+
