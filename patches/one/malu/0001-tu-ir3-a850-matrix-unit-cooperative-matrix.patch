@@ -1081,8 +1081,7 @@ diff --git a/src/freedreno/vulkan/tu_device.cc b/src/freedreno/vulkan/tu_device.
 index f04183d0..8c4b5077 100644
 --- a/src/freedreno/vulkan/tu_device.cc
 +++ b/src/freedreno/vulkan/tu_device.cc
-@@ -234,6 +234,16 @@ tu_min_subgroup_size(const struct tu_physical_device *device)
-           (device->info->chip >= 8 && device->info->props.has_getfiberid ? 2 : 1);
+@@ -235,4 +235,14 @@ tu_min_subgroup_size(const struct tu_physical_device *device)
  }
  
 +/* Adreno 850 matrix unit (cooperative matrix): the encodings are the A850's,
@@ -1097,7 +1096,6 @@ index f04183d0..8c4b5077 100644
 +
  static void
  get_device_extensions(const struct tu_physical_device *device,
-                       struct vk_device_extension_table *ext)
 @@ -257,6 +267,7 @@ get_device_extensions(const struct tu_physical_device *device,
        .KHR_buffer_device_address = true,
        .KHR_calibrated_timestamps = has_calibrated_timestamps,
@@ -1362,8 +1360,7 @@ index 504d6e22..ed70f424 100644
     }
  }
  
-@@ -4295,9 +4319,12 @@ tu_shader_create(struct tu_device *dev,
-                &const_allocs);
+@@ -4296,7 +4320,10 @@ tu_shader_create(struct tu_device *dev,
     }
  
 +   /* The matrix unit works on 64-lane subgroups. */
@@ -1376,4 +1373,3 @@ index 504d6e22..ed70f424 100644
 +      .real_wavesize = malu ? IR3_SINGLE_ONLY : key->real_wavesize,
        .push_consts_type = shader->const_state.push_consts.type,
        .push_consts_base = shader->const_state.push_consts.lo_dwords,
-       .push_consts_dwords = shader->const_state.push_consts.dwords,
