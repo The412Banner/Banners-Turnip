@@ -133,12 +133,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.370 |
-| **Commit** | [`dbfb907`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/dbfb907dbf0dcc32f49434c7d4d1ba81876ad280) |
-| **Commit date** | 2026-12-13 |
-| **Commit title** | torx: Lower UNSQUEEZE to PIPE_ML_OPERATION_TYPE_RESHAPE |
-| **Build date** | 20261213 |
+| **Commit** | [`c7769f6`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/c7769f63f7330d2ab08c39f10ec60948545cac79) |
+| **Commit date** | 2026-12-14 |
+| **Commit title** | panvk: advertise VK_EXT_external_semaphore_drm_syncobj |
+| **Build date** | 20261214 |
 | **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
-| **Release** | [v27.0.0-20261213-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261213-r3) |
+| **Release** | [v27.0.0-20261214](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261214) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -148,8 +148,8 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261214](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261214) | 2026-12-14 | [`c7769f6`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/c7769f63f7330d2ab08c39f10ec60948545cac79) | panvk: advertise VK_EXT_external_semaphore_drm_syncobj | Vulkan 1.4.370 |
 | [v27.0.0-20261213-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261213-r3) | 2026-12-13 | [`dbfb907`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/dbfb907dbf0dcc32f49434c7d4d1ba81876ad280) | torx: Lower UNSQUEEZE to PIPE_ML_OPERATION_TYPE_RESHAPE | Vulkan 1.4.370 |
-| [v27.0.0-20261213-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261213-r2) | 2026-12-13 | [`cad5ef5`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/cad5ef5553b83009f6e5c805011b653bd72a46db) | st/mesa: don't pass too many levels to can_create_resource | Vulkan 1.4.370 |
 <!-- RECENT_BUILDS_END -->
 
 ---
