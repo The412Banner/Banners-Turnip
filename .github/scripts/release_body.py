@@ -363,6 +363,8 @@ def main():
         "opcodes 0x9 / 0xa; fixes SV_InstanceID in DXVK / vkd3d-proton), no category-4 repeat (*misakayuuki*), "
         "and the Droid-Deck/Drivers A850 shader fixes (*DeadmanDog*, Droid-Deck/Drivers#42; *maxjivi05*, "
         "Droid-Deck/Drivers#49). Mesa has no A850 entry yet, so before this the A8xx driver did not know the A850.",
+        "patches/one/malu.py": ": the Adreno 850 matrix unit, `VK_KHR_cooperative_matrix` (Banners-Turnip, as in "
+        "Banners-AIO; see " + link("docs/A850_MATRIX_UNIT.md") + "). Only on the A850; for GPU AI work, games do not use it.",
     }
     a8_lines += [f"- {link(x)}{a8_script_notes.get(x, '')}" for x in a8_scripts]
     a8_lines.append("- **A830 / A831:** the Cyberpunk 2077 GPU hang is fixed in Mesa itself ([MR 47305](https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47305), "

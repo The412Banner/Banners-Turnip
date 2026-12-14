@@ -1,8 +1,8 @@
-# Adreno 850 matrix unit (MALU) in Banners-AIO
+# Adreno 850 matrix unit (MALU) in Banners-AIO and the A8xx driver
 
 The Adreno 850 has a matrix unit that multiplies whole blocks of numbers in one instruction. Qualcomm's
 own driver offers it to apps as `VK_KHR_cooperative_matrix`; Mesa has no support for it on any Adreno
-yet. Banners-AIO now drives it the same way the Qualcomm driver does, worked out from DriverLab
+yet. Banners-AIO and the A8xx driver now drive it the same way the Qualcomm driver does, worked out from DriverLab
 recordings of that driver on a REDMAGIC 12 Pro (December 2026).
 
 What it is good for: GPU AI work (upscalers such as FSR 4 on the GPU, LLM inference through Vulkan,
@@ -80,7 +80,7 @@ aligned); column-major ones still go element by element.
 ## Code
 
 - `patches/one/malu/0001-tu-ir3-a850-matrix-unit-cooperative-matrix.patch`, applied by
-  `patches/one/malu.py` as the last step of the AIO recipe.
+  `patches/one/malu.py` as the last step of the AIO recipe and of the A8xx recipe (after `a850.py`).
 - NIR: `cmat_muladd_ir3` intrinsic. ir3: `ir3_nir_lower_cooperative_matrix.c` (matrices become
   32-bit words per lane in the layout above), `OPC_MALU_MACRO` (A, B, C, D as register vectors),
   expanded after register allocation by `ir3_lower_malu()`, ISA definitions in

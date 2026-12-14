@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-Adreno 850 matrix unit (MALU): VK_KHR_cooperative_matrix for Banners-AIO. Run from the Mesa tree as
-the last step of the AIO recipe (after one_fixes.py, a8xx_no_double_threadsize.py and
-mr46926_d32s8_narrow.py: the patch was made on that tree).
+Adreno 850 matrix unit (MALU): VK_KHR_cooperative_matrix for Banners-AIO and the A8xx driver. Run from
+the Mesa tree as the last step of either recipe (AIO: after one_fixes.py, a8xx_no_double_threadsize.py
+and mr46926_d32s8_narrow.py; A8xx: after a850.py). The patch was made on the AIO tree; its hunks only
+use context lines both trees have.
 
 patches/one/malu/0001-*.patch (Banners-Turnip, own work): the encodings, lane layout and GPU state
 were read from DriverLab recordings of the Qualcomm driver's cooperative matrix shaders on a
