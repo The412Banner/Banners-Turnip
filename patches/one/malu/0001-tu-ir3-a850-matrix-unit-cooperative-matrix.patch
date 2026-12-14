@@ -1,0 +1,1287 @@
+diff --git a/src/compiler/nir/nir_divergence_analysis.c b/src/compiler/nir/nir_divergence_analysis.c
+index edca0a6a..7cb1fe14 100644
+--- a/src/compiler/nir/nir_divergence_analysis.c
++++ b/src/compiler/nir/nir_divergence_analysis.c
+@@ -1164,6 +1164,7 @@ visit_intrinsic(nir_intrinsic_instr *instr, struct divergence_state *state)
+    case nir_intrinsic_cmat_extract:
+    case nir_intrinsic_cmat_muladd_amd:
+    case nir_intrinsic_cmat_muladd_pan:
++   case nir_intrinsic_cmat_muladd_ir3:
+    case nir_intrinsic_dpas_intel:
+    case nir_intrinsic_convert_cmat_intel:
+    case nir_intrinsic_load_coverage_mask_intel:
+diff --git a/src/compiler/nir/nir_intrinsics.py b/src/compiler/nir/nir_intrinsics.py
+index a4f05279..66b4c8ac 100644
+--- a/src/compiler/nir/nir_intrinsics.py
++++ b/src/compiler/nir/nir_intrinsics.py
+@@ -1843,6 +1843,13 @@ system_value("raw_vertex_offset", 1)
+ intrinsic("cmat_muladd_pan", src_comp=[1, 1, 1], dest_comp=1, bit_sizes=[32],
+           indices=[SRC_TYPE, SUBMAT_A, SUBMAT_B], flags=SUBGROUP_FLAGS)
+ 
++# Adreno A850 matrix unit: D = A * B + C on one 64 x 16 accumulator tile per subgroup.
++# src[] = { A, B, C } as 32-bit words in the lane layout ir3_nir_lower_cooperative_matrix.c uses
++# (A: 8 words, B: 2 words, C: 8 or 16 words); the result is in C's layout.
++# FLAGS = MALU type (bits 0-3: 0 f16->f16, 1 f16->f32, 2 u8->s32, 3 s8->s32) | saturate << 8.
++intrinsic("cmat_muladd_ir3", src_comp=[-1, -1, 0], dest_comp=0, bit_sizes=[32],
++          indices=[FLAGS], flags=SUBGROUP_FLAGS)
++
+ # Intrinsics used by the Midgard/Bifrost blend pipeline. These are defined
+ # within a blend shader to read/write the raw value from the tile buffer,
+ # without applying any format conversion in the process. If the shader needs
+diff --git a/src/freedreno/ir3/disasm-a3xx.c b/src/freedreno/ir3/disasm-a3xx.c
+index ac4b8d6a..9a2a4155 100644
+--- a/src/freedreno/ir3/disasm-a3xx.c
++++ b/src/freedreno/ir3/disasm-a3xx.c
+@@ -206,6 +206,7 @@ static const struct opc_info {
+    OPC(1, OPC_READ_FIRST_MACRO, read_first.macro),
+    OPC(1, OPC_SCAN_MACRO, scan.macro),
+    OPC(1, OPC_SCAN_CLUSTERS_MACRO, scan_clusters.macro),
++   OPC(1, OPC_MALU_MACRO, malu.macro),
+    OPC(1, OPC_SHPS_MACRO, shps.macro),
+    OPC(1, OPC_PUSH_CONSTS_LOAD_MACRO, push_consts_load.macro),
+ 
+@@ -302,6 +303,9 @@ static const struct opc_info {
+    OPC(4, OPC_HRSQ,         hrsq),
+    OPC(4, OPC_HLOG2,        hlog2),
+    OPC(4, OPC_HEXP2,        hexp2),
++   OPC(4, OPC_MALU_LDACC,   malu.ldacc),
++   OPC(4, OPC_MALU_STACC,   malu.stacc),
++   OPC(4, OPC_MALU_MMA,     malu.mma),
+ 
+    /* category 5: */
+    OPC(5, OPC_ISAM,         isam),
+@@ -436,6 +440,9 @@ static const struct opc_info {
+    OPC(7, OPC_LOCK,         lock),
+    OPC(7, OPC_UNLOCK,       unlock),
+    OPC(7, OPC_ALIAS,        alias),
++   OPC(7, OPC_MALU_LOCK,    malu.lock),
++   OPC(7, OPC_MALU_UNLOCK,  malu.unlock),
++   OPC(7, OPC_MALU_SYNC,    malu.sync),
+ /* clang-format on */
+ #undef OPC
+ };
+diff --git a/src/freedreno/ir3/instr-a3xx.h b/src/freedreno/ir3/instr-a3xx.h
+index 115f3976..e37b88bf 100644
+--- a/src/freedreno/ir3/instr-a3xx.h
++++ b/src/freedreno/ir3/instr-a3xx.h
+@@ -116,6 +116,11 @@ typedef enum {
+    OPC_SCAN_MACRO      = _OPC(1, 58),
+    OPC_SCAN_CLUSTERS_MACRO = _OPC(1, 60),
+ 
++   /* A850 matrix unit: D = A * B + C. Expanded after register allocation into
++    * malu.lock, malu.sync, malu.ldacc, malu.mma, malu.stacc, malu.unlock.
++    */
++   OPC_MALU_MACRO      = _OPC(1, 61),
++
+    /* category 2: */
+    OPC_ADD_F           = _OPC(2, 0),
+    OPC_MIN_F           = _OPC(2, 1),
+@@ -224,6 +229,11 @@ typedef enum {
+    OPC_HLOG2           = _OPC(4, 10),
+    OPC_HEXP2           = _OPC(4, 11),
+ 
++   /* A850 matrix unit (opcode numbers as the hardware encodes them) */
++   OPC_MALU_LDACC      = _OPC(4, 16), /* accumulator <- C registers */
++   OPC_MALU_STACC      = _OPC(4, 17), /* D registers <- accumulator */
++   OPC_MALU_MMA        = _OPC(4, 18), /* accumulator += A * B */
++
+    /* category 5: */
+    OPC_ISAM            = _OPC(5, 0),
+    OPC_ISAML           = _OPC(5, 1),
+@@ -383,6 +393,11 @@ typedef enum {
+ 
+    OPC_CCINV           = _OPC(7, 10),
+ 
++   /* A850 matrix unit, around a malu.ldacc/mma/stacc sequence */
++   OPC_MALU_LOCK       = _OPC(7, 11),
++   OPC_MALU_UNLOCK     = _OPC(7, 12),
++   OPC_MALU_SYNC       = _OPC(7, 13),
++
+    /* meta instructions (category 8): */
+ #define OPC_META 8
+    /* placeholder instr to mark shader inputs: */
+diff --git a/src/freedreno/ir3/ir3.c b/src/freedreno/ir3/ir3.c
+index c09fb1bf..e13cf7e5 100644
+--- a/src/freedreno/ir3/ir3.c
++++ b/src/freedreno/ir3/ir3.c
+@@ -1762,6 +1762,9 @@ ir3_valid_flags(struct ir3_instruction *instr, unsigned n, unsigned flags)
+       case OPC_GAT:
+          valid_flags = IR3_REG_SHARED;
+          break;
++      case OPC_MALU_MACRO:
++         /* A, B and C are read by the matrix unit straight from registers. */
++         return flags == 0;
+       case OPC_SCAN_MACRO:
+          if (n == 0)
+             return flags == 0;
+diff --git a/src/freedreno/ir3/ir3.h b/src/freedreno/ir3/ir3.h
+index ae06b11f..d1fb811b 100644
+--- a/src/freedreno/ir3/ir3.h
++++ b/src/freedreno/ir3/ir3.h
+@@ -547,6 +547,10 @@ struct ir3_instruction {
+       struct {
+          uint64_t value;
+       } raw;
++      struct {
++         /* nir_intrinsic_cmat_muladd_ir3 FLAGS: type (bits 0-3) | saturate << 8 */
++         unsigned flags;
++      } malu;
+    };
+ 
+    /* For assigning jump offsets, we need instruction's position: */
+@@ -1099,6 +1103,8 @@ struct ir3_block *ir3_block_create(struct ir3 *shader);
+ 
+ struct ir3_instruction *ir3_build_instr(struct ir3_builder *builder, opc_t opc,
+                                         int ndst, int nsrc);
++bool ir3_lower_malu(struct ir3 *ir);
++
+ struct ir3_instruction *ir3_instr_create_at(struct ir3_cursor cursor, opc_t opc,
+                                             int ndst, int nsrc);
+ struct ir3_instruction *ir3_instr_create(struct ir3_block *block, opc_t opc,
+diff --git a/src/freedreno/ir3/ir3_compiler_nir.c b/src/freedreno/ir3/ir3_compiler_nir.c
+index 121fe7a6..d8b1bd30 100644
+--- a/src/freedreno/ir3/ir3_compiler_nir.c
++++ b/src/freedreno/ir3/ir3_compiler_nir.c
+@@ -3316,6 +3316,31 @@ emit_intrinsic(struct ir3_context *ctx, nir_intrinsic_instr *intr)
+       break;
+    }
+ 
++   case nir_intrinsic_cmat_muladd_ir3: {
++      /* One macro with A, B and C as register vectors; ir3_lower_malu() turns
++       * it into the matrix unit sequence once registers are assigned.
++       */
++      unsigned na = intr->src[0].ssa->num_components;
++      unsigned nb = intr->src[1].ssa->num_components;
++      unsigned nc = intr->src[2].ssa->num_components;
++      struct ir3_instruction *ca =
++         ir3_create_collect(b, ir3_get_src(ctx, &intr->src[0]), na);
++      struct ir3_instruction *cb =
++         ir3_create_collect(b, ir3_get_src(ctx, &intr->src[1]), nb);
++      struct ir3_instruction *cc =
++         ir3_create_collect(b, ir3_get_src(ctx, &intr->src[2]), nc);
++      struct ir3_instruction *mma = ir3_build_instr(b, OPC_MALU_MACRO, 1, 3);
++      __ssa_dst(mma)->wrmask = MASK(nc);
++      __ssa_src(mma, ca, 0)->wrmask = MASK(na);
++      __ssa_src(mma, cb, 0)->wrmask = MASK(nb);
++      __ssa_src(mma, cc, 0)->wrmask = MASK(nc);
++      mma->malu.flags = nir_intrinsic_flags(intr);
++      mma->barrier_class = IR3_BARRIER_EVERYTHING;
++      mma->barrier_conflict = IR3_BARRIER_EVERYTHING;
++      ctx->so->uses_malu = true;
++      ir3_split_dest(b, dst, mma, 0, nc);
++      break;
++   }
+    case nir_intrinsic_read_invocation: {
+       struct ir3_instruction *const *srcs = ir3_get_src(ctx, &intr->src[0]);
+       nir_src *nir_invocation = &intr->src[1];
+@@ -6276,6 +6301,8 @@ ir3_compile_shader_nir(struct ir3_compiler *compiler,
+ 
+    IR3_PASS(ir, ir3_legalize_relative);
+    IR3_PASS(ir, ir3_lower_subgroups);
++   if (so->uses_malu)
++      IR3_PASS(ir, ir3_lower_malu);
+ 
+    /* This isn't valid to do when transform feedback is done in HW, which is
+     * a4xx onward, because the VS may use components not read by the FS for
+diff --git a/src/freedreno/ir3/ir3_legalize.c b/src/freedreno/ir3/ir3_legalize.c
+index 58cc06ab..bcb1d8a1 100644
+--- a/src/freedreno/ir3/ir3_legalize.c
++++ b/src/freedreno/ir3/ir3_legalize.c
+@@ -257,7 +257,7 @@ sync_update(struct ir3_legalize_state *state, struct ir3_compiler *compiler,
+    }
+ 
+    /* The scalar ALU case for ss-producers is handled above. */
+-   if (!n_is_scalar_alu && is_ss_producer(n)) {
++   if (!n_is_scalar_alu && is_ss_producer(n) && n->dsts_count > 0) {
+       regmask_set(&state->needs_ss, n->dsts[0]);
+    }
+ 
+diff --git a/src/freedreno/ir3/ir3_lower_subgroups.c b/src/freedreno/ir3/ir3_lower_subgroups.c
+index 43e58907..27e6c084 100644
+--- a/src/freedreno/ir3/ir3_lower_subgroups.c
++++ b/src/freedreno/ir3/ir3_lower_subgroups.c
+@@ -539,6 +539,65 @@ ir3_lower_subgroups(struct ir3 *ir)
+    return progress;
+ }
+ 
++/* A850 matrix unit. OPC_MALU_MACRO (dst D, srcs A, B, C, all full-register
++ * vectors) becomes the sequence the Qualcomm driver emits (read from DriverLab
++ * recordings of its cooperative matrix shaders):
++ *    malu.lock; malu.ldacc C; (ss)malu.mma A, B; (ss)malu.stacc D; malu.unlock
++ * Every read happens before D is written, so D may share registers with any
++ * source. legalize adds (sy) on the first read of loaded A/B/C and (ss) where
++ * D is read, as for any SFU result; the (ss) on mma / stacc (wait for the
++ * previous matrix instruction) is part of their encoding. The job must carry
++ * KGSL_CMDBATCH_MALU (tu_knl_kgsl.cc).
++ */
++static struct ir3_instruction *
++malu_instr(struct ir3_instruction *macro, opc_t opc, unsigned ndst,
++           unsigned nsrc)
++{
++   struct ir3_instruction *instr =
++      ir3_instr_create_at(ir3_before_instr(macro), opc, ndst, nsrc);
++   instr->malu.flags = macro->malu.flags;
++   instr->barrier_class = IR3_BARRIER_EVERYTHING;
++   instr->barrier_conflict = IR3_BARRIER_EVERYTHING;
++   return instr;
++}
++
++static void
++malu_reg(struct ir3_instruction *instr, bool dst, struct ir3_register *from)
++{
++   struct ir3_register *reg = dst ? ir3_dst_create(instr, from->num, 0)
++                                  : ir3_src_create(instr, from->num, 0);
++   reg->wrmask = from->wrmask;
++}
++
++bool
++ir3_lower_malu(struct ir3 *ir)
++{
++   bool progress = false;
++
++   foreach_block (block, &ir->block_list) {
++      foreach_instr_safe (instr, &block->instr_list) {
++         if (instr->opc != OPC_MALU_MACRO)
++            continue;
++
++         /* The register groups need no alignment (the Qualcomm driver uses
++          * A starting at r1.w, for example).
++          */
++         malu_instr(instr, OPC_MALU_LOCK, 0, 0);
++         malu_reg(malu_instr(instr, OPC_MALU_LDACC, 0, 1), false, instr->srcs[2]);
++         struct ir3_instruction *mma = malu_instr(instr, OPC_MALU_MMA, 0, 2);
++         malu_reg(mma, false, instr->srcs[0]);
++         malu_reg(mma, false, instr->srcs[1]);
++         malu_reg(malu_instr(instr, OPC_MALU_STACC, 1, 0), true, instr->dsts[0]);
++         malu_instr(instr, OPC_MALU_UNLOCK, 0, 0);
++
++         list_delinit(&instr->node);
++         progress = true;
++      }
++   }
++
++   return progress;
++}
++
+ static const struct glsl_type *
+ glsl_type_for_def(nir_def *def)
+ {
+diff --git a/src/freedreno/ir3/ir3_nir.h b/src/freedreno/ir3/ir3_nir.h
+index 3f8f0ac4..45cc8500 100644
+--- a/src/freedreno/ir3/ir3_nir.h
++++ b/src/freedreno/ir3/ir3_nir.h
+@@ -20,6 +20,7 @@ BEGINC;
+ bool ir3_nir_apply_trig_workarounds(nir_shader *shader);
+ bool ir3_nir_lower_imul(nir_shader *shader);
+ bool ir3_nir_lower_io_offsets(nir_shader *shader, struct ir3_compiler *c);
++bool ir3_nir_lower_cooperative_matrix(nir_shader *nir);
+ bool ir3_nir_lower_fb_read_offset(nir_shader *shader);
+ bool ir3_nir_lower_load_sample_pos(nir_shader *shader);
+ bool ir3_nir_lower_load_barycentric_at_offset(nir_shader *shader);
+diff --git a/src/freedreno/ir3/ir3_nir_lower_cooperative_matrix.c b/src/freedreno/ir3/ir3_nir_lower_cooperative_matrix.c
+new file mode 100644
+index 00000000..b0a613a5
+--- /dev/null
++++ b/src/freedreno/ir3/ir3_nir_lower_cooperative_matrix.c
+@@ -0,0 +1,477 @@
++/*
++ * Copyright © 2026 The412Banner (Banners-Turnip)
++ * SPDX-License-Identifier: MIT
++ *
++ * Cooperative matrices on the Adreno 850 matrix unit (MALU).
++ *
++ * The lane layout is the one the Qualcomm driver uses, read from DriverLab
++ * recordings of its cooperative matrix shaders on a REDMAGIC 12 Pro. A
++ * subgroup is 64 lanes and the unit works on one tile of M = 64 rows,
++ * N = 16 columns and K = 16 (f16) or K = 32 (int8):
++ *
++ *  - A (M x K) and the accumulator C / D (M x N): lane l holds row l, element
++ *    e of the lane is column e.
++ *  - B (K x N): each row of B is spread over 64 / K lanes. Lane l holds row
++ *    l / (64 / K); its 32-bit words are the words j, j + 64 / K, ... of that
++ *    row, with j = l % (64 / K).
++ *
++ * Every matrix becomes a vector of 32-bit words per lane (f16 two to a word,
++ * int8 four to a word, low element first), which is how the unit reads and
++ * writes its registers. Larger matrices are first split into 64 x 16 tiles by
++ * nir_lower_cooperative_matrix_flexible_dimensions(). The pass structure
++ * follows the panvk and radv lowerings.
++ */
++
++#include "ir3_nir.h"
++#include "nir_builder.h"
++#include "util/hash_table.h"
++
++#define IR3_CMAT_LANES 64
++#define IR3_CMAT_N     16
++
++struct lower_cmat_ctx {
++   struct hash_table *type_mapping;
++};
++
++static unsigned
++cmat_bits(struct glsl_cmat_description desc)
++{
++   return glsl_base_type_bit_size(desc.element_type);
++}
++
++/* Matrix elements each lane holds (the SPIR-V cooperative matrix length). */
++static unsigned
++cmat_length(struct glsl_cmat_description desc)
++{
++   return MAX2(desc.rows * desc.cols / IR3_CMAT_LANES, 1);
++}
++
++static unsigned
++cmat_per_word(struct glsl_cmat_description desc)
++{
++   return 32 / cmat_bits(desc);
++}
++
++static unsigned
++cmat_words(struct glsl_cmat_description desc)
++{
++   return DIV_ROUND_UP(cmat_length(desc), cmat_per_word(desc));
++}
++
++static const struct glsl_type *
++remap_matrix_type(struct lower_cmat_ctx *ctx, const struct glsl_type *orig)
++{
++   struct hash_entry *entry = _mesa_hash_table_search(ctx->type_mapping, orig);
++   if (entry)
++      return entry->data;
++
++   const struct glsl_type *new_type = orig;
++   const struct glsl_type *leaf = glsl_without_array(orig);
++
++   if (glsl_type_is_cmat(leaf)) {
++      struct glsl_cmat_description desc = *glsl_get_cmat_description(leaf);
++      new_type = glsl_type_wrap_in_arrays(
++         glsl_vector_type(GLSL_TYPE_UINT, cmat_words(desc)), orig);
++   }
++
++   _mesa_hash_table_insert(ctx->type_mapping, orig, (void *)new_type);
++   return new_type;
++}
++
++static bool
++remap_type_in_place(struct lower_cmat_ctx *ctx, const struct glsl_type **type)
++{
++   const struct glsl_type *new_type = remap_matrix_type(ctx, *type);
++   if (new_type == *type)
++      return false;
++   *type = new_type;
++   return true;
++}
++
++static struct glsl_cmat_description
++cmat_src_desc(nir_src src)
++{
++   return *glsl_get_cmat_description(nir_src_as_deref(src)->type);
++}
++
++static nir_def *
++load_cmat(nir_builder *b, nir_src src)
++{
++   nir_deref_instr *deref = nir_src_as_deref(src);
++   struct glsl_cmat_description desc = *glsl_get_cmat_description(deref->type);
++   return nir_build_load_deref(b, cmat_words(desc), 32, &deref->def, 0);
++}
++
++static void
++store_cmat(nir_builder *b, nir_src dst, nir_def *val)
++{
++   nir_store_deref(b, nir_src_as_deref(dst), val, ~0);
++}
++
++/* The elements packed in one 32-bit word, as a vector of N-bit values. */
++static nir_def *
++word_elems(nir_builder *b, nir_def *word, unsigned bits)
++{
++   return bits == 32 ? word : nir_unpack_bits(b, word, bits);
++}
++
++static nir_def *
++elems_word(nir_builder *b, nir_def *elems)
++{
++   return elems->bit_size == 32 ? elems : nir_pack_bits(b, elems, 32);
++}
++
++static nir_def *
++cmat_elem(nir_builder *b, nir_def *words, struct glsl_cmat_description desc,
++          unsigned e)
++{
++   unsigned per = cmat_per_word(desc);
++   nir_def *w = nir_channel(b, words, e / per);
++   return nir_channel(b, word_elems(b, w, cmat_bits(desc)), e % per);
++}
++
++/* Builds the word vector from cmat_length() elements of N bits. */
++static nir_def *
++cmat_from_elems(nir_builder *b, nir_def **elems,
++                struct glsl_cmat_description desc)
++{
++   unsigned per = cmat_per_word(desc), n = cmat_words(desc);
++   nir_def *words[NIR_MAX_VEC_COMPONENTS];
++   for (unsigned w = 0; w < n; w++)
++      words[w] = elems_word(b, nir_vec(b, &elems[w * per], per));
++   return nir_vec(b, words, n);
++}
++
++/* Row and column of element e of this lane (see the layout at the top). */
++static void
++cmat_elem_pos(nir_builder *b, struct glsl_cmat_description desc, nir_def *lane,
++              unsigned e, nir_def **row, nir_def **col)
++{
++   if (desc.use == GLSL_CMAT_USE_B) {
++      unsigned per = cmat_per_word(desc);
++      unsigned lanes_per_row = IR3_CMAT_LANES / desc.rows;
++      unsigned w = e / per, sub = e % per;
++      nir_def *j = nir_umod_imm(b, lane, lanes_per_row);
++      *row = nir_udiv_imm(b, lane, lanes_per_row);
++      *col = nir_iadd_imm(b, nir_imul_imm(b, j, per),
++                          w * lanes_per_row * per + sub);
++   } else {
++      *row = lane;
++      *col = nir_imm_int(b, e);
++   }
++}
++
++static bool
++lower_cmat_load_store(nir_builder *b, nir_intrinsic_instr *intr)
++{
++   const bool is_load = intr->intrinsic == nir_intrinsic_cmat_load;
++   const struct glsl_cmat_description desc = cmat_src_desc(intr->src[!is_load]);
++   const bool row_major =
++      nir_intrinsic_matrix_layout(intr) == GLSL_MATRIX_LAYOUT_ROW_MAJOR;
++   const unsigned length = cmat_length(desc);
++   const unsigned bits = cmat_bits(desc);
++   nir_deref_instr *deref = nir_src_as_deref(intr->src[is_load]);
++
++   /* The stride counts elements of the pointer's type, which may be a vector
++    * or a different scalar size than the matrix element.
++    */
++   const unsigned ptr_bits = glsl_get_bit_size(deref->type) *
++                             MAX2(glsl_get_vector_elements(deref->type), 1);
++   const struct glsl_type *elem_type = glsl_scalar_type(desc.element_type);
++   deref = nir_build_deref_cast(b, &deref->def, deref->modes, elem_type,
++                                bits / 8);
++   const unsigned idx_bits = deref->def.bit_size;
++   nir_def *stride = nir_u2uN(b, intr->src[2].ssa, idx_bits);
++   if (ptr_bits != bits) {
++      assert(ptr_bits % bits == 0);
++      stride = nir_imul_imm(b, stride, ptr_bits / bits);
++   }
++
++   nir_def *lane = nir_load_subgroup_invocation(b);
++   nir_def *words = is_load ? NULL : load_cmat(b, intr->src[1]);
++   nir_def *elems[64];
++
++   for (unsigned e = 0; e < length; e++) {
++      nir_def *row, *col;
++      cmat_elem_pos(b, desc, lane, e, &row, &col);
++      nir_def *outer = nir_u2uN(b, row_major ? row : col, idx_bits);
++      nir_def *inner = nir_u2uN(b, row_major ? col : row, idx_bits);
++      nir_def *idx = nir_iadd(b, nir_imul(b, outer, stride), inner);
++      nir_deref_instr *el = nir_build_deref_ptr_as_array(b, deref, idx);
++
++      if (is_load)
++         elems[e] = nir_load_deref(b, el);
++      else
++         nir_store_deref(b, el, cmat_elem(b, words, desc, e), 1);
++   }
++
++   if (is_load)
++      store_cmat(b, intr->src[0], cmat_from_elems(b, elems, desc));
++
++   nir_instr_remove(&intr->instr);
++   return true;
++}
++
++/* nir_intrinsic_cmat_muladd_ir3 FLAGS for this multiply-add. */
++static unsigned
++malu_flags(nir_intrinsic_instr *intr)
++{
++   struct glsl_cmat_description a = cmat_src_desc(intr->src[1]);
++   struct glsl_cmat_description c = cmat_src_desc(intr->src[3]);
++   unsigned type;
++
++   if (cmat_bits(a) == 8)
++      type = (nir_intrinsic_cmat_signed_mask(intr) & NIR_CMAT_A_SIGNED) ? 3 : 2;
++   else
++      type = cmat_bits(c) == 16 ? 0 : 1;
++
++   return type | (nir_intrinsic_saturate(intr) ? 0x100 : 0);
++}
++
++static nir_def *
++elementwise(nir_builder *b, nir_intrinsic_instr *intr)
++{
++   struct glsl_cmat_description desc = cmat_src_desc(intr->src[1]);
++   unsigned bits = cmat_bits(desc), per = cmat_per_word(desc);
++   nir_def *x = load_cmat(b, intr->src[1]);
++   nir_def *y = NULL, *s = NULL;
++
++   if (intr->intrinsic == nir_intrinsic_cmat_binary_op)
++      y = load_cmat(b, intr->src[2]);
++   else if (intr->intrinsic == nir_intrinsic_cmat_scalar_op)
++      s = nir_replicate(b, intr->src[2].ssa, per);
++
++   b->fp_math_ctrl = nir_intrinsic_fp_math_ctrl(intr);
++   nir_def *out[NIR_MAX_VEC_COMPONENTS];
++   for (unsigned w = 0; w < x->num_components; w++) {
++      nir_def *xe = word_elems(b, nir_channel(b, x, w), bits);
++      nir_def *r;
++      if (intr->intrinsic == nir_intrinsic_cmat_unary_op)
++         r = nir_build_alu1(b, nir_intrinsic_alu_op(intr), xe);
++      else
++         r = nir_build_alu2(b, nir_intrinsic_alu_op(intr), xe,
++                            y ? word_elems(b, nir_channel(b, y, w), bits) : s);
++      out[w] = elems_word(b, r);
++   }
++   b->fp_math_ctrl = nir_fp_fast_math;
++   return nir_vec(b, out, x->num_components);
++}
++
++static nir_alu_type
++cmat_nir_type(struct glsl_cmat_description desc, bool is_signed)
++{
++   nir_alu_type t = nir_get_nir_type_for_glsl_base_type(desc.element_type);
++   if (nir_alu_type_get_base_type(t) == nir_type_float)
++      return t;
++   return (is_signed ? nir_type_int : nir_type_uint) | cmat_bits(desc);
++}
++
++static nir_def *
++convert(nir_builder *b, nir_intrinsic_instr *intr)
++{
++   struct glsl_cmat_description dst = cmat_src_desc(intr->src[0]);
++   struct glsl_cmat_description src = cmat_src_desc(intr->src[1]);
++   unsigned mask = nir_intrinsic_cmat_signed_mask(intr);
++   nir_def *x = load_cmat(b, intr->src[1]);
++
++   if (dst.element_type == src.element_type &&
++       cmat_length(dst) == cmat_length(src))
++      return x;
++
++   nir_op op = nir_type_conversion_op(cmat_nir_type(src, mask & NIR_CMAT_A_SIGNED),
++                                      cmat_nir_type(dst, mask & NIR_CMAT_RESULT_SIGNED),
++                                      nir_rounding_mode_undef);
++   b->fp_math_ctrl = nir_intrinsic_fp_math_ctrl(intr);
++   nir_def *elems[64];
++   for (unsigned e = 0; e < cmat_length(dst); e++)
++      elems[e] = nir_build_alu1(b, op, cmat_elem(b, x, src, e));
++   b->fp_math_ctrl = nir_fp_fast_math;
++   return cmat_from_elems(b, elems, dst);
++}
++
++static bool
++lower_cmat_instr(nir_builder *b, nir_instr *instr, struct lower_cmat_ctx *ctx)
++{
++   /* Processed in reverse, so the intrinsics below still see the original
++    * cmat-typed derefs when reading the description.
++    */
++   if (instr->type == nir_instr_type_deref) {
++      nir_deref_instr *deref = nir_instr_as_deref(instr);
++      return remap_type_in_place(ctx, &deref->type);
++   }
++
++   if (instr->type != nir_instr_type_intrinsic)
++      return false;
++
++   nir_intrinsic_instr *intr = nir_instr_as_intrinsic(instr);
++   b->cursor = nir_before_instr(instr);
++
++   switch (intr->intrinsic) {
++   case nir_intrinsic_cmat_construct: {
++      struct glsl_cmat_description desc = cmat_src_desc(intr->src[0]);
++      nir_def *word = elems_word(b, nir_replicate(b, intr->src[1].ssa,
++                                                  cmat_per_word(desc)));
++      store_cmat(b, intr->src[0], nir_replicate(b, word, cmat_words(desc)));
++      nir_instr_remove(instr);
++      return true;
++   }
++
++   case nir_intrinsic_cmat_length:
++      nir_def_replace(&intr->def,
++                      nir_imm_int(b, cmat_length(nir_intrinsic_cmat_desc(intr))));
++      return true;
++
++   case nir_intrinsic_cmat_extract: {
++      struct glsl_cmat_description desc = cmat_src_desc(intr->src[0]);
++      unsigned bits = cmat_bits(desc), per = cmat_per_word(desc);
++      nir_def *words = load_cmat(b, intr->src[0]);
++      nir_def *idx = intr->src[1].ssa;
++      nir_def *w = nir_vector_extract(b, words, nir_udiv_imm(b, idx, per));
++      nir_def *elem = w;
++      if (bits < 32) {
++         nir_def *shift = nir_imul_imm(b, nir_umod_imm(b, idx, per), bits);
++         elem = nir_u2uN(b, nir_ushr(b, w, shift), bits);
++      }
++      nir_def_replace(&intr->def, elem);
++      return true;
++   }
++
++   case nir_intrinsic_cmat_insert: {
++      struct glsl_cmat_description desc = cmat_src_desc(intr->src[2]);
++      unsigned bits = cmat_bits(desc), per = cmat_per_word(desc);
++      nir_def *words = load_cmat(b, intr->src[2]);
++      nir_def *idx = intr->src[3].ssa;
++      nir_def *wi = nir_udiv_imm(b, idx, per);
++      nir_def *val = nir_u2u32(b, intr->src[1].ssa);
++      nir_def *w = val;
++      if (bits < 32) {
++         nir_def *shift = nir_imul_imm(b, nir_umod_imm(b, idx, per), bits);
++         nir_def *mask = nir_ishl(b, nir_imm_int(b, (1u << bits) - 1), shift);
++         w = nir_ior(b, nir_iand(b, nir_vector_extract(b, words, wi), nir_inot(b, mask)),
++                     nir_iand(b, nir_ishl(b, val, shift), mask));
++      }
++      store_cmat(b, intr->src[0], nir_vector_insert(b, words, w, wi));
++      nir_instr_remove(instr);
++      return true;
++   }
++
++   case nir_intrinsic_cmat_copy:
++      nir_build_copy_deref(b, intr->src[0].ssa, intr->src[1].ssa);
++      nir_instr_remove(instr);
++      return true;
++
++   case nir_intrinsic_cmat_load:
++   case nir_intrinsic_cmat_store:
++      return lower_cmat_load_store(b, intr);
++
++   case nir_intrinsic_cmat_muladd: {
++      nir_def *a = load_cmat(b, intr->src[1]);
++      nir_def *bm = load_cmat(b, intr->src[2]);
++      nir_def *c = load_cmat(b, intr->src[3]);
++      nir_def *d = nir_cmat_muladd_ir3(b, a, bm, c, .flags = malu_flags(intr));
++      store_cmat(b, intr->src[0], d);
++      nir_instr_remove(instr);
++      return true;
++   }
++
++   case nir_intrinsic_cmat_unary_op:
++   case nir_intrinsic_cmat_binary_op:
++   case nir_intrinsic_cmat_scalar_op:
++      store_cmat(b, intr->src[0], elementwise(b, intr));
++      nir_instr_remove(instr);
++      return true;
++
++   case nir_intrinsic_cmat_bitcast:
++      store_cmat(b, intr->src[0], load_cmat(b, intr->src[1]));
++      nir_instr_remove(instr);
++      return true;
++
++   case nir_intrinsic_cmat_convert:
++      store_cmat(b, intr->src[0], convert(b, intr));
++      nir_instr_remove(instr);
++      return true;
++
++   default:
++      return false;
++   }
++}
++
++static bool
++lower_cmat_impl(nir_function_impl *impl, struct lower_cmat_ctx *ctx)
++{
++   bool progress = false;
++
++   nir_foreach_function_temp_variable(var, impl) {
++      if (remap_type_in_place(ctx, &var->type))
++         progress = true;
++   }
++
++   nir_builder b = nir_builder_create(impl);
++   nir_foreach_block_reverse_safe(block, impl) {
++      nir_foreach_instr_reverse_safe(instr, block) {
++         if (lower_cmat_instr(&b, instr, ctx))
++            progress = true;
++      }
++   }
++
++   return nir_progress(progress, impl, nir_metadata_control_flow);
++}
++
++static bool
++has_8bit_muladd(nir_shader *nir)
++{
++   nir_foreach_function_impl(impl, nir) {
++      nir_foreach_block(block, impl) {
++         nir_foreach_instr(instr, block) {
++            if (instr->type != nir_instr_type_intrinsic)
++               continue;
++            nir_intrinsic_instr *intr = nir_instr_as_intrinsic(instr);
++            if (intr->intrinsic == nir_intrinsic_cmat_muladd &&
++                cmat_bits(cmat_src_desc(intr->src[1])) == 8)
++               return true;
++         }
++      }
++   }
++   return false;
++}
++
++bool
++ir3_nir_lower_cooperative_matrix(nir_shader *nir)
++{
++   if (nir->info.stage != MESA_SHADER_COMPUTE ||
++       !nir->info.cs.has_cooperative_matrix)
++      return false;
++
++   /* N = 32 and 64 become 16-column tiles; M is always 64 and K is the
++    * unit's own (16 for f16, 32 for int8).
++    */
++   struct nir_lower_coopmat_args args = {
++      .m_gran = IR3_CMAT_LANES,
++      .n_gran = IR3_CMAT_N,
++      .k_gran = has_8bit_muladd(nir) ? 32 : 16,
++   };
++   bool progress = nir_lower_cooperative_matrix_flexible_dimensions(nir, &args);
++   if (progress) {
++      NIR_PASS(_, nir, nir_opt_deref);
++      NIR_PASS(_, nir, nir_opt_dce);
++      NIR_PASS(_, nir, nir_remove_dead_variables,
++               nir_var_function_temp | nir_var_shader_temp, NULL);
++   }
++
++   struct lower_cmat_ctx ctx = {
++      .type_mapping = _mesa_pointer_hash_table_create(NULL),
++   };
++
++   nir_foreach_variable_with_modes(var, nir, nir_var_shader_temp) {
++      if (remap_type_in_place(&ctx, &var->type))
++         progress = true;
++   }
++
++   nir_foreach_function_impl(impl, nir) {
++      if (lower_cmat_impl(impl, &ctx))
++         progress = true;
++   }
++
++   _mesa_hash_table_destroy(ctx.type_mapping, NULL);
++   return progress;
++}
+diff --git a/src/freedreno/ir3/ir3_shader.h b/src/freedreno/ir3/ir3_shader.h
+index 0af5f60e..3b6cdd72 100644
+--- a/src/freedreno/ir3/ir3_shader.h
++++ b/src/freedreno/ir3/ir3_shader.h
+@@ -935,6 +935,9 @@ struct ir3_shader_variant {
+    /* Important for compute shader to determine max reg footprint */
+    bool has_barrier;
+ 
++   /* Uses the A850 matrix unit (cooperative matrix multiply-add). */
++   bool uses_malu;
++
+    /* The offset where images start in the UAV array. */
+    unsigned num_ssbos;
+ 
+diff --git a/src/freedreno/ir3/meson.build b/src/freedreno/ir3/meson.build
+index f87d270f..16e27df8 100644
+--- a/src/freedreno/ir3/meson.build
++++ b/src/freedreno/ir3/meson.build
+@@ -107,6 +107,7 @@ libfreedreno_ir3_files = files(
+   'ir3_nir_lower_push_consts_to_preamble.c',
+   'ir3_nir_lower_shading_rate.c',
+   'ir3_nir_lower_io_offsets.c',
++  'ir3_nir_lower_cooperative_matrix.c',
+   'ir3_nir_lower_tess.c',
+   'ir3_nir_lower_tex_prefetch.c',
+   'ir3_nir_lower_layer_id.c',
+diff --git a/src/freedreno/isa/ir3-cat4.xml b/src/freedreno/isa/ir3-cat4.xml
+index 3e5b98b3..9688fc5c 100644
+--- a/src/freedreno/isa/ir3-cat4.xml
++++ b/src/freedreno/isa/ir3-cat4.xml
+@@ -119,4 +119,112 @@ SOFTWARE.
+ 	<pattern low="53" high="58">001011</pattern> <!-- OPC -->
+ </bitset>
+ 
++
++<!--
++	A850 matrix unit (MALU), read from DriverLab recordings of the Qualcomm driver's
++	cooperative matrix shaders. One 64 x 16 accumulator tile per subgroup of 64 lanes:
++	lane l holds row l of A (8 regs: 16 f16 or 32 int8) and of C / D, B is spread over
++	the lanes (2 regs per lane). Only the row layout codes (A/C/D 0x02, B 0x01) and N = 16
++	(NCODE 0) are emitted; the Qualcomm driver also uses 0x01 / 0x03 (column) and NCODE
++	1 / 2 (N = 32 / 64).
++ -->
++<enum name="#malu-acc">
++	<value val="1" display="f16"/>
++	<value val="2" display="b32"/>
++</enum>
++
++<enum name="#malu-type">
++	<value val="0" display="f16.f16"/>
++	<value val="1" display="f16.f32"/>
++	<value val="2" display="u8.s32"/>
++	<value val="3" display="s8.s32"/>
++</enum>
++
++<bitset name="malu.ldacc" extends="#instruction">
++	<gen min="800"/>
++	<display>
++		{SY}{JP}{NAME}.{ACC}.n{NCODE}.l{LAYOUT} {SRC}
++	</display>
++	<field name="SRC" low="0" high="7" type="#reg-gpr"/>
++	<field name="LAYOUT" low="8" high="15" type="hex"/>
++	<pattern low="16" high="39">000000000000000000000000</pattern>
++	<pattern low="40" high="45">000010</pattern>
++	<field name="NCODE" low="46" high="47" type="uint"/>
++	<field name="ACC" low="48" high="51" type="#malu-acc"/>
++	<pattern pos="52">0</pattern>
++	<pattern low="53" high="58">010000</pattern>
++	<field name="JP" pos="59" type="bool" display="(jp)"/>
++	<field name="SY" pos="60" type="bool" display="(sy)"/>
++	<pattern low="61" high="63">100</pattern>
++	<encode>
++		<map name="SRC">src->srcs[0]</map>
++		<map name="LAYOUT">2</map>
++		<map name="NCODE">0</map>
++		<map name="ACC">(src->malu.flags &amp; 0xf) == 0 ? 1 : 2</map>
++	</encode>
++</bitset>
++
++<bitset name="malu.stacc" extends="#instruction">
++	<gen min="800"/>
++	<display>
++		{SY}{SS}{JP}{NAME}.{ACC}.n{NCODE}.l{LAYOUT} {DST}
++	</display>
++	<pattern low="0" high="7">00000000</pattern>
++	<field name="LAYOUT" low="8" high="15" type="hex"/>
++	<pattern low="16" high="31">0000000000000000</pattern>
++	<field name="DST" low="32" high="39" type="#reg-gpr"/>
++	<pattern low="40" high="43">0010</pattern>
++	<field name="SS" pos="44" type="bool" display="(ss)"/>
++	<pattern pos="45">0</pattern>
++	<field name="NCODE" low="46" high="47" type="uint"/>
++	<field name="ACC" low="48" high="51" type="#malu-acc"/>
++	<pattern pos="52">0</pattern>
++	<pattern low="53" high="58">010001</pattern>
++	<field name="JP" pos="59" type="bool" display="(jp)"/>
++	<field name="SY" pos="60" type="bool" display="(sy)"/>
++	<pattern low="61" high="63">100</pattern>
++	<encode>
++		<map name="DST">src->dsts[0]</map>
++		<map name="LAYOUT">2</map>
++		<!-- waits for the malu.mma before it, as the Qualcomm driver -->
++		<map name="SS">1</map>
++		<map name="NCODE">0</map>
++		<map name="ACC">(src->malu.flags &amp; 0xf) == 0 ? 1 : 2</map>
++	</encode>
++</bitset>
++
++<bitset name="malu.mma" extends="#instruction">
++	<gen min="800"/>
++	<display>
++		{SY}{SS}{JP}{NAME}.{TYPE}{SAT}.n{NCODE}.l{ALAYOUT}{BLAYOUT} {SRC1}, {SRC2}
++	</display>
++	<field name="SRC1" low="0" high="7" type="#reg-gpr"/>
++	<field name="ALAYOUT" low="8" high="15" type="hex"/>
++	<field name="SRC2" low="16" high="23" type="#reg-gpr"/>
++	<field name="BLAYOUT" low="24" high="31" type="hex"/>
++	<pattern low="32" high="41">1000000000</pattern>
++	<field name="SAT" pos="42" type="bool" display=".sat"/>
++	<pattern pos="43">1</pattern>
++	<field name="SS" pos="44" type="bool" display="(ss)"/>
++	<pattern pos="45">0</pattern>
++	<field name="NCODE" low="46" high="47" type="uint"/>
++	<field name="TYPE" low="48" high="51" type="#malu-type"/>
++	<pattern pos="52">0</pattern>
++	<pattern low="53" high="58">010010</pattern>
++	<field name="JP" pos="59" type="bool" display="(jp)"/>
++	<field name="SY" pos="60" type="bool" display="(sy)"/>
++	<pattern low="61" high="63">100</pattern>
++	<encode>
++		<map name="SRC1">src->srcs[0]</map>
++		<map name="SRC2">src->srcs[1]</map>
++		<map name="ALAYOUT">2</map>
++		<map name="BLAYOUT">1</map>
++		<map name="SAT">(src->malu.flags &gt;&gt; 8) &amp; 1</map>
++		<!-- waits for the malu.ldacc before it -->
++		<map name="SS">1</map>
++		<map name="NCODE">0</map>
++		<map name="TYPE">src->malu.flags &amp; 0xf</map>
++	</encode>
++</bitset>
++
+ </isa>
+diff --git a/src/freedreno/isa/ir3-cat7.xml b/src/freedreno/isa/ir3-cat7.xml
+index 542e4d4a..005d4b27 100644
+--- a/src/freedreno/isa/ir3-cat7.xml
++++ b/src/freedreno/isa/ir3-cat7.xml
+@@ -401,4 +401,37 @@ SOFTWARE.
+ 	</encode>
+ </bitset>
+ 
++
++<!-- A850 matrix unit: around a malu.ldacc / malu.mma / malu.stacc sequence (see ir3-cat4.xml).
++     Encoded exactly as the Qualcomm driver emits them: no (ss)/(sy)/(jp) bits. -->
++<bitset name="malu.lock" extends="#instruction">
++	<gen min="800"/>
++	<display>
++		{NAME}
++	</display>
++	<pattern low="0" high="31">00000000000000000000000000000000</pattern>
++	<pattern low="32" high="63">11100110110000000000000000000000</pattern>
++	<encode/>
++</bitset>
++
++<bitset name="malu.unlock" extends="#instruction">
++	<gen min="800"/>
++	<display>
++		{NAME}
++	</display>
++	<pattern low="0" high="31">00000000000000000000000000000000</pattern>
++	<pattern low="32" high="63">11100110110010000000000000000000</pattern>
++	<encode/>
++</bitset>
++
++<bitset name="malu.sync" extends="#instruction">
++	<gen min="800"/>
++	<display>
++		{NAME}
++	</display>
++	<pattern low="0" high="31">00000000000000000000000000000000</pattern>
++	<pattern low="32" high="63">11100110010110000000000000000000</pattern>
++	<encode/>
++</bitset>
++
+ </isa>
+\ No newline at end of file
+diff --git a/src/freedreno/vulkan/tu_cmd_buffer.cc b/src/freedreno/vulkan/tu_cmd_buffer.cc
+index 235e18e9..7f53c5e7 100644
+--- a/src/freedreno/vulkan/tu_cmd_buffer.cc
++++ b/src/freedreno/vulkan/tu_cmd_buffer.cc
+@@ -4495,6 +4495,7 @@ tu_reset_cmd_buffer(struct vk_command_buffer *vk_cmd_buffer,
+        cmd_buffer->vk.record_result = status_check_result;
+     }
+ 
++   cmd_buffer->uses_malu = false;
+    tu_cs_reset(&cmd_buffer->cs);
+    tu_cs_reset(&cmd_buffer->draw_cs);
+    tu_cs_reset(&cmd_buffer->tile_store_cs);
+@@ -6740,6 +6741,8 @@ tu_CmdExecuteCommands(VkCommandBuffer commandBuffer,
+    for (uint32_t i = 0; i < commandBufferCount; i++) {
+       VK_FROM_HANDLE(tu_cmd_buffer, secondary, pCmdBuffers[i]);
+ 
++      cmd->uses_malu |= secondary->uses_malu;
++
+ #ifdef HAVE_PERFETTO
+       /* Propagate viewport/scissor state so that we can emit the correct
+        * state for Perfetto's binInfo. Avoid setting dirty flags to prevent
+@@ -10615,11 +10618,17 @@ static struct tu_reg_value
+ tu_cs_wge_cntl(const struct tu_device *dev, const struct ir3_shader_variant *v, const uint32_t *num_groups)
+ {
+    enum a6xx_threadsize thrsz = v->info.double_threadsize ? THREAD128 : THREAD64;
+-   enum a6xx_threadsize thrsz_cs = dev->physical_device->info->props.supports_double_threadsize ? thrsz : THREAD128;
++   enum a6xx_threadsize thrsz_cs =
++      dev->physical_device->info->props.supports_double_threadsize || v->uses_malu ? thrsz : THREAD128;
+    bool z_column_order = ir3_cs_z_column_order(v, v->local_size, num_groups);
+    unsigned tile_height = ir3_cs_wg_tile_height(v->local_size[1], z_column_order);
+-   return SP_CS_WGE_CNTL(CHIP, .linearlocalidregid = regid(63, 0), .threadsize = thrsz_cs,
+-                         .workgrouprastorderzfirsten = z_column_order, .wgtilewidth = 4, .wgtileheight = tile_height);
++   struct tu_reg_value wge =
++      SP_CS_WGE_CNTL(CHIP, .linearlocalidregid = regid(63, 0), .threadsize = thrsz_cs,
++                     .workgrouprastorderzfirsten = z_column_order, .wgtilewidth = 4, .wgtileheight = tile_height);
++   /* A850 matrix unit: bits 13-15 as the Qualcomm driver sets them. */
++   if (v->uses_malu)
++      wge.value |= 0xe000;
++   return wge;
+ }
+ 
+ template <chip CHIP>
+@@ -10696,6 +10705,17 @@ tu_dispatch(struct tu_cmd_buffer *cmd,
+    if (CHIP >= A7XX) {
+       bool num_groups_known = !info->indirect && !info->unaligned;
+       tu_cs_emit_regs(cs, tu_cs_wge_cntl<CHIP>(cmd->device, shader->variant, num_groups_known ? num_groups : NULL));
++      /* A850 matrix unit: 0xaaf5 = 8 while a shader that uses it runs. The
++       * Qualcomm driver writes it with a plain register write next to
++       * SP_CS_WGE_CNTL, not in the context register bunch.
++       */
++      if (CHIP >= A8XX &&
++          (cmd->device->physical_device->dev_id.chip_id & 0xffffffffull) == 0x44051431ull) {
++         tu_cs_emit_pkt4(cs, 0xaaf5, 1);
++         tu_cs_emit(cs, shader->variant->uses_malu ? 8 : 0);
++      }
++      if (shader->variant->uses_malu)
++         cmd->uses_malu = true;
+    }
+ 
+    if (info->unaligned) {
+diff --git a/src/freedreno/vulkan/tu_cmd_buffer.h b/src/freedreno/vulkan/tu_cmd_buffer.h
+index de64fcfb..ee4cb6ac 100644
+--- a/src/freedreno/vulkan/tu_cmd_buffer.h
++++ b/src/freedreno/vulkan/tu_cmd_buffer.h
+@@ -723,6 +723,9 @@ struct tu_cmd_buffer
+ 
+    struct tu_device *device;
+ 
++   /* Dispatches a shader that uses the A850 matrix unit (see tu_knl_kgsl.cc). */
++   bool uses_malu;
++
+    struct u_trace_iterator trace_renderpass_start;
+    struct u_trace trace, rp_trace;
+ 
+diff --git a/src/freedreno/vulkan/tu_device.cc b/src/freedreno/vulkan/tu_device.cc
+index f04183d0..2ac6494d 100644
+--- a/src/freedreno/vulkan/tu_device.cc
++++ b/src/freedreno/vulkan/tu_device.cc
+@@ -234,6 +234,13 @@ tu_min_subgroup_size(const struct tu_physical_device *device)
+           (device->info->chip >= 8 && device->info->props.has_getfiberid ? 2 : 1);
+ }
+ 
++/* Adreno 850 matrix unit (cooperative matrix): the A850 chip ID. */
++static bool
++tu_has_malu(const struct tu_physical_device *device)
++{
++   return (device->dev_id.chip_id & 0xffffffffull) == 0x44051431ull;
++}
++
+ static void
+ get_device_extensions(const struct tu_physical_device *device,
+                       struct vk_device_extension_table *ext)
+@@ -257,6 +264,7 @@ get_device_extensions(const struct tu_physical_device *device,
+       .KHR_buffer_device_address = true,
+       .KHR_calibrated_timestamps = has_calibrated_timestamps,
+       .KHR_compute_shader_derivatives = true,
++      .KHR_cooperative_matrix = tu_has_malu(device),
+       .KHR_copy_commands2 = true,
+       .KHR_create_renderpass2 = true,
+       .KHR_dedicated_allocation = true,
+@@ -638,6 +646,10 @@ tu_get_features(struct tu_physical_device *pdevice,
+    features->accelerationStructureCaptureReplay = pdevice->has_set_iova;
+    features->descriptorBindingAccelerationStructureUpdateAfterBind = true;
+ 
++   /* VK_KHR_cooperative_matrix */
++   features->cooperativeMatrix = tu_has_malu(pdevice);
++   features->cooperativeMatrixRobustBufferAccess = false;
++
+    /* VK_KHR_compute_shader_derivatives */
+    features->computeDerivativeGroupQuads = pdevice->info->chip >= 7;
+    features->computeDerivativeGroupLinear = true;
+@@ -1428,6 +1440,10 @@ tu_get_properties(struct tu_physical_device *pdevice,
+    /* VK_KHR_compute_shader_derivatives */
+    props->meshAndTaskShaderDerivatives = false;
+ 
++   /* VK_KHR_cooperative_matrix */
++   props->cooperativeMatrixSupportedStages =
++      tu_has_malu(pdevice) ? VK_SHADER_STAGE_COMPUTE_BIT : 0;
++
+    /* VK_KHR_fragment_shading_rate */
+    if (pdevice->info->props.has_attachment_shading_rate) {
+       props->minFragmentShadingRateAttachmentTexelSize = {8, 8};
+@@ -2370,6 +2386,56 @@ tu_GetPhysicalDeviceMemoryProperties2(VkPhysicalDevice pdev,
+    }
+ }
+ 
++/* The configurations the Qualcomm driver lists on the A850, except fp32 (which
++ * it runs on the normal ALU, not the matrix unit). N = 32 and 64 are split into
++ * 16-column tiles by ir3_nir_lower_cooperative_matrix().
++ */
++VKAPI_ATTR VkResult VKAPI_CALL
++tu_GetPhysicalDeviceCooperativeMatrixPropertiesKHR(
++   VkPhysicalDevice physicalDevice,
++   uint32_t *pPropertyCount,
++   VkCooperativeMatrixPropertiesKHR *pProperties)
++{
++   VK_FROM_HANDLE(tu_physical_device, pdevice, physicalDevice);
++   VK_OUTARRAY_MAKE_TYPED(VkCooperativeMatrixPropertiesKHR, out, pProperties,
++                          pPropertyCount);
++
++   if (!tu_has_malu(pdevice))
++      return vk_outarray_status(&out);
++
++   static const struct {
++      uint32_t k;
++      VkComponentTypeKHR a, c;
++      VkBool32 sat;
++   } types[] = {
++      { 16, VK_COMPONENT_TYPE_FLOAT16_KHR, VK_COMPONENT_TYPE_FLOAT16_KHR, false },
++      { 16, VK_COMPONENT_TYPE_FLOAT16_KHR, VK_COMPONENT_TYPE_FLOAT32_KHR, false },
++      { 32, VK_COMPONENT_TYPE_UINT8_KHR, VK_COMPONENT_TYPE_SINT32_KHR, true },
++      { 32, VK_COMPONENT_TYPE_SINT8_KHR, VK_COMPONENT_TYPE_SINT32_KHR, true },
++      { 32, VK_COMPONENT_TYPE_UINT8_KHR, VK_COMPONENT_TYPE_SINT32_KHR, false },
++      { 32, VK_COMPONENT_TYPE_SINT8_KHR, VK_COMPONENT_TYPE_SINT32_KHR, false },
++   };
++   static const uint32_t ns[] = { 64, 32, 16 };
++
++   for (unsigned n = 0; n < ARRAY_SIZE(ns); n++) {
++      for (unsigned t = 0; t < ARRAY_SIZE(types); t++) {
++         vk_outarray_append_typed(VkCooperativeMatrixPropertiesKHR, &out, p) {
++            p->MSize = 64;
++            p->NSize = ns[n];
++            p->KSize = types[t].k;
++            p->AType = types[t].a;
++            p->BType = types[t].a;
++            p->CType = types[t].c;
++            p->ResultType = types[t].c;
++            p->saturatingAccumulation = types[t].sat;
++            p->scope = VK_SCOPE_SUBGROUP_KHR;
++         }
++      }
++   }
++
++   return vk_outarray_status(&out);
++}
++
+ VKAPI_ATTR VkResult VKAPI_CALL
+ tu_GetPhysicalDeviceFragmentShadingRatesKHR(
+    VkPhysicalDevice physicalDevice,
+diff --git a/src/freedreno/vulkan/tu_knl_kgsl.cc b/src/freedreno/vulkan/tu_knl_kgsl.cc
+index e3204f11..31702fef 100644
+--- a/src/freedreno/vulkan/tu_knl_kgsl.cc
++++ b/src/freedreno/vulkan/tu_knl_kgsl.cc
+@@ -47,6 +47,9 @@ safe_ioctl(int fd, unsigned long request, void *arg)
+    return ret;
+ }
+ 
++/* KGSL GPU_COMMAND flag the Qualcomm driver sets on A850 matrix unit jobs. */
++#define KGSL_CMDBATCH_MALU 0x00400000
++
+ static int
+ kgsl_submitqueue_new(struct tu_device *dev, struct tu_queue *queue)
+ {
+@@ -1833,6 +1836,12 @@ kgsl_queue_submit(struct tu_queue *queue, void *_submit,
+          .numsyncs = has_sync != 0 ? 1 : 0,
+          .context_id = queue->msm_queue_id,
+       };
++      /* Jobs that run A850 matrix unit (MALU) shaders carry this flag, as the
++       * Qualcomm driver submits them; without it the first MALU instruction
++       * waits forever.
++       */
++      if (queue->malu_submit)
++         req.flags |= KGSL_CMDBATCH_MALU;
+ 
+       if (profiling_buffer) {
+          req.flags |= KGSL_CMDBATCH_PROFILING;
+diff --git a/src/freedreno/vulkan/tu_queue.cc b/src/freedreno/vulkan/tu_queue.cc
+index 87f91953..e6495e8f 100644
+--- a/src/freedreno/vulkan/tu_queue.cc
++++ b/src/freedreno/vulkan/tu_queue.cc
+@@ -450,6 +450,12 @@ queue_submit(struct vk_queue *_queue, struct vk_queue_submit *vk_submit)
+    bool has_trace_points = false;
+    static_assert(offsetof(struct tu_cmd_buffer, vk) == 0,
+                  "vk must be first member of tu_cmd_buffer");
++
++   queue->malu_submit = false;
++   for (unsigned i = 0; i < cmdbuf_count; i++) {
++      if (cmd_buffers[i]->uses_malu)
++         queue->malu_submit = true;
++   }
+    for (unsigned i = 0; i < vk_submit->command_buffer_count; i++) {
+       if (u_trace_enabled && u_trace_has_points(&cmd_buffers[i]->trace))
+          has_trace_points = true;
+diff --git a/src/freedreno/vulkan/tu_queue.h b/src/freedreno/vulkan/tu_queue.h
+index 48f2ea98..e3c5eb32 100644
+--- a/src/freedreno/vulkan/tu_queue.h
++++ b/src/freedreno/vulkan/tu_queue.h
+@@ -26,6 +26,9 @@ struct tu_queue
+ 
+    enum tu_queue_type type;
+    uint32_t msm_queue_id;
++
++   /* The submit being built runs A850 matrix unit shaders (KGSL flag). */
++   bool malu_submit;
+    uint32_t priority;
+ 
+    uint32_t sparse_queue_id;
+diff --git a/src/freedreno/vulkan/tu_shader.cc b/src/freedreno/vulkan/tu_shader.cc
+index 504d6e22..ed70f424 100644
+--- a/src/freedreno/vulkan/tu_shader.cc
++++ b/src/freedreno/vulkan/tu_shader.cc
+@@ -242,6 +242,12 @@ tu_spirv_to_nir(struct tu_device *dev,
+ 
+    NIR_PASS(_, nir, nir_lower_global_vars_to_local);
+ 
++   /* Cooperative matrices (A850 matrix unit), before the derefs it emits are
++    * lowered.
++    */
++   if (stage == MESA_SHADER_COMPUTE && nir->info.cs.has_cooperative_matrix)
++      NIR_PASS(_, nir, ir3_nir_lower_cooperative_matrix);
++
+    /* Older glslang missing bf6efd0316d8 ("SPV: Fix #2293: keep relaxed
+     * precision on arg passed to relaxed param") will pass function args through
+     * a highp temporary, so we need the nir_opt_find_array_copies() and a copy
+@@ -2668,11 +2674,21 @@ tu6_emit_xs(struct tu_crb &crb,
+       break;
+ 
+    case MESA_SHADER_COMPUTE:
+-      thrsz = device->physical_device->info->props.supports_double_threadsize
++      /* The A850 matrix unit needs single 64-lane waves (THREAD64), as the
++       * Qualcomm driver programs them; THREAD128 is dual-wave dispatch there.
++       */
++      thrsz = device->physical_device->info->props.supports_double_threadsize ||
++                    xs->uses_malu
+                  ? thrsz
+                  : THREAD128;
+       crb.add(A6XX_SP_CS_CNTL_0(.halfregfootprint = xs->info.max_half_reg + 1,
+-                                .fullregfootprint = xs->info.max_reg + 1,
++                                /* The A850 matrix unit needs a footprint of at
++                                 * least 16 (the Qualcomm driver never uses less
++                                 * in its matrix shaders).
++                                 */
++                                .fullregfootprint = xs->uses_malu
++                                                       ? MAX2(xs->info.max_reg + 1, 16)
++                                                       : xs->info.max_reg + 1,
+                                 .branchstack = ir3_shader_branchstack_hw(xs),
+                                 .threadsize = thrsz,
+                                 .computerrmodeen = xs->cs.round_robin_mode,
+@@ -2855,8 +2871,14 @@ tu6_emit_cs_config(struct tu_cs *cs,
+       v->constlen > 256 ? CONSTLEN_512 :
+       (v->constlen > 192 ? CONSTLEN_256 :
+       (v->constlen > 128 ? CONSTLEN_192 : CONSTLEN_128));
+-   crb.add(
+-      A6XX_SP_CS_CNTL_1(.shared_size = shared_size, .constantrammode = mode));
++   struct tu_reg_value cs_cntl_1 =
++      A6XX_SP_CS_CNTL_1(.shared_size = shared_size, .constantrammode = mode);
++   /* A850 matrix unit on, as the Qualcomm driver: SP_CS_CNTL_1 bit 9 (and
++    * 0xaaf5 = 8 at dispatch, tu_cmd_buffer.cc).
++    */
++   if (v->uses_malu)
++      cs_cntl_1.value |= 0x200;
++   crb.add(cs_cntl_1);
+ 
+    if (CHIP == A6XX && cs->device->physical_device->info->props.has_lpac) {
+       crb.add(HLSQ_CS_CTRL_REG1(CHIP, .shared_size = shared_size,
+@@ -2875,7 +2897,7 @@ tu6_emit_cs_config(struct tu_cs *cs,
+     */
+    enum a6xx_threadsize thrsz = v->info.double_threadsize ? THREAD128 : THREAD64;
+    enum a6xx_threadsize thrsz_cs = cs->device->physical_device->info->props
+-      .supports_double_threadsize ? thrsz : THREAD128;
++      .supports_double_threadsize || v->uses_malu ? thrsz : THREAD128;
+    if (CHIP == A6XX) {
+       crb.add(SP_CS_CONST_CONFIG_0(CHIP, .wgidconstid = work_group_id,
+                                         .wgsizeconstid = regid(63, 0),
+@@ -2904,13 +2926,15 @@ tu6_emit_cs_config(struct tu_cs *cs,
+                                     .wgoffsetconstid = regid(63, 0),
+                                     .localidregid = local_invocation_id));
+ 
+-      crb.add(SP_CS_WIE_CNTL_1(
++      struct tu_reg_value wie1 = SP_CS_WIE_CNTL_1(
+          CHIP, .linearlocalidregid = regid(63, 0), .threadsize = thrsz_cs,
+          .workitemrastorder = v->cs.force_linear_dispatch
+                                  ? WORKITEMRASTORDER_LINEAR
+-                                 : WORKITEMRASTORDER_TILED));
++                                 : WORKITEMRASTORDER_TILED);
++      crb.add(wie1);
+ 
+-      crb.add(SP_CS_HYSTERESIS(CHIP, 0)); // Sometimes is 0x08000000
++      /* 0xd00 with the A850 matrix unit, as the Qualcomm driver. */
++      crb.add(SP_CS_HYSTERESIS(CHIP, v->uses_malu ? 0xd00 : 0)); // Sometimes is 0x08000000
+    }
+ }
+ 
+@@ -4295,9 +4319,12 @@ tu_shader_create(struct tu_device *dev,
+                &const_allocs);
+    }
+ 
++   /* The matrix unit works on 64-lane subgroups. */
++   const bool malu = nir->info.stage == MESA_SHADER_COMPUTE &&
++                     nir->info.cs.has_cooperative_matrix;
+    const struct ir3_shader_options options = {
+-      .api_wavesize = key->api_wavesize,
+-      .real_wavesize = key->real_wavesize,
++      .api_wavesize = malu ? IR3_SINGLE_ONLY : key->api_wavesize,
++      .real_wavesize = malu ? IR3_SINGLE_ONLY : key->real_wavesize,
+       .push_consts_type = shader->const_state.push_consts.type,
+       .push_consts_base = shader->const_state.push_consts.lo_dwords,
+       .push_consts_dwords = shader->const_state.push_consts.dwords,

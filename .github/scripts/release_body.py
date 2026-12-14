@@ -445,6 +445,11 @@ def main():
         "16-bit destination (*DeadmanDog*, Droid-Deck/Drivers#42); six delay slots before address-register writes and after "
         "dp2acc / dp4acc, linear compute order for shaders with subgroup operations, interpolateAtSample at "
         "one sample (*maxjivi05*, Droid-Deck/Drivers#49). Its indirect-draw workaround is replaced by the first item.",
+        "  - **Matrix unit (new):** `VK_KHR_cooperative_matrix` on the A850's matrix unit (MALU), fp16 and int8 "
+        "tiles of 64 x 16 / 32 / 64, the configurations the Qualcomm driver offers apart from fp32 (" + link("patches/one/malu.py")
+        + ", Banners-Turnip). Encodings, lane layout and the KGSL job flag were read from DriverLab recordings of "
+        "the Qualcomm driver; see " + link("docs/A850_MATRIX_UNIT.md") + ". Vulkan CTS cooperative matrix: every case the "
+        "Qualcomm driver passes except its 18 fp32 ones (72 pass, 0 fail). For GPU AI work; games do not use it.",
         "  - **As before:** no category-4 repeat (*misakayuuki*).",
         "  - **Vulkan CTS 1.4.7.1 on the phone:** shader_draw_parameters 48/48 (the previous build passed 8 of the "
         "24 render-pass ones), draw groups "
