@@ -54,9 +54,13 @@ layout and N = 16.
 
 ### GPU state
 
-- **The submission must carry KGSL `GPU_COMMAND` flag `0x00400000`** (the Qualcomm driver sets it
-  on its compute submits). Without it, any matrix instruction, even `malu.lock` alone, waits
-  forever and the GPU hangs.
+- **The submission must carry `KGSL_CMDBATCH_USES_MALU` (`0x00400000`)**, the name in Qualcomm's public kernel
+  headers (github.com/qualcomm-linux/kgsl, `include/uapi/linux/msm_kgsl.h`). For such jobs the kernel adds
+  `CP_POWER_CONTROL` "turn on mALU" before the job (`adreno_gen8_ringbuffer.c`); without it the unit stays
+  powered off and the first matrix instruction, even `malu.lock`, waits forever (GPU hang). The kernel
+  refuses the flag on GPUs without the unit. `KGSL_PROP_IS_MALU_ENABLED` (`0x38`) reports it on newer
+  kernels; the REDMAGIC 12 Pro's kernel does not know the property (and the Qualcomm driver never asks), so
+  Banners-AIO only turns the unit off on an explicit "no".
 - Single 64-lane waves: `THREAD64` in `SP_CS_CNTL_0`, `SP_CS_WIE_CNTL_1` and `SP_CS_WGE_CNTL`
   (Turnip programs `THREAD128`, dual-wave dispatch, on A8xx otherwise).
 - `SP_CS_CNTL_1` bit 9, `SP_CS_WGE_CNTL` bits 13-15, register `0xaaf5` = 8 (plain register write),

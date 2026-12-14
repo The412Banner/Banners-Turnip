@@ -983,6 +983,26 @@ index 542e4d4a..005d4b27 100644
 +
  </isa>
 \ No newline at end of file
+diff --git a/src/freedreno/vulkan/msm_kgsl.h b/src/freedreno/vulkan/msm_kgsl.h
+index 036be5ab..c2aaabfc 100644
+--- a/src/freedreno/vulkan/msm_kgsl.h
++++ b/src/freedreno/vulkan/msm_kgsl.h
+@@ -102,6 +102,7 @@
+ #define KGSL_CMDBATCH_SYNC		KGSL_CONTEXT_SYNC           /* 0x400 */
+ #define KGSL_CMDBATCH_PWR_CONSTRAINT	KGSL_CONTEXT_PWR_CONSTRAINT /* 0x800 */
+ #define KGSL_CMDBATCH_SPARSE	    0x1000 /* 0x1000 */
++#define KGSL_CMDBATCH_USES_MALU		0x00400000
+ /* RECURRING bits must be set for LSR workload with IOCTL_KGSL_RECURRING_COMMAND. */
+ #define KGSL_CMDBATCH_START_RECURRING	0x00100000
+ #define KGSL_CMDBATCH_STOP_RECURRING	0x00200000
+@@ -356,6 +357,7 @@ enum kgsl_timestamp_type {
+ #define KGSL_PROP_IS_LPAC_ENABLED	0x2B
+ #define KGSL_PROP_GPU_VA64_SIZE		0x2C
+ #define KGSL_PROP_IS_RAYTRACING_ENABLED	0x2D
++#define KGSL_PROP_IS_MALU_ENABLED	0x38
+ #define KGSL_PROP_IS_FASTBLEND_ENABLED		0x2E
+ #define KGSL_PROP_UCHE_TRAP_BASE	0x2F
+ #define KGSL_PROP_IS_AQE_ENABLED	0x30
 diff --git a/src/freedreno/vulkan/tu_cmd_buffer.cc b/src/freedreno/vulkan/tu_cmd_buffer.cc
 index 235e18e9..7f53c5e7 100644
 --- a/src/freedreno/vulkan/tu_cmd_buffer.cc
@@ -1058,24 +1078,27 @@ index de64fcfb..ee4cb6ac 100644
     struct u_trace trace, rp_trace;
  
 diff --git a/src/freedreno/vulkan/tu_device.cc b/src/freedreno/vulkan/tu_device.cc
-index f04183d0..2ac6494d 100644
+index f04183d0..8c4b5077 100644
 --- a/src/freedreno/vulkan/tu_device.cc
 +++ b/src/freedreno/vulkan/tu_device.cc
-@@ -234,6 +234,13 @@ tu_min_subgroup_size(const struct tu_physical_device *device)
+@@ -234,6 +234,16 @@ tu_min_subgroup_size(const struct tu_physical_device *device)
            (device->info->chip >= 8 && device->info->props.has_getfiberid ? 2 : 1);
  }
  
-+/* Adreno 850 matrix unit (cooperative matrix): the A850 chip ID. */
++/* Adreno 850 matrix unit (cooperative matrix): the encodings are the A850's,
++ * and the kernel must take matrix unit jobs (KGSL_PROP_IS_MALU_ENABLED).
++ */
 +static bool
 +tu_has_malu(const struct tu_physical_device *device)
 +{
-+   return (device->dev_id.chip_id & 0xffffffffull) == 0x44051431ull;
++   return (device->dev_id.chip_id & 0xffffffffull) == 0x44051431ull &&
++          device->has_malu;
 +}
 +
  static void
  get_device_extensions(const struct tu_physical_device *device,
                        struct vk_device_extension_table *ext)
-@@ -257,6 +264,7 @@ get_device_extensions(const struct tu_physical_device *device,
+@@ -257,6 +267,7 @@ get_device_extensions(const struct tu_physical_device *device,
        .KHR_buffer_device_address = true,
        .KHR_calibrated_timestamps = has_calibrated_timestamps,
        .KHR_compute_shader_derivatives = true,
@@ -1083,7 +1106,7 @@ index f04183d0..2ac6494d 100644
        .KHR_copy_commands2 = true,
        .KHR_create_renderpass2 = true,
        .KHR_dedicated_allocation = true,
-@@ -638,6 +646,10 @@ tu_get_features(struct tu_physical_device *pdevice,
+@@ -638,6 +649,10 @@ tu_get_features(struct tu_physical_device *pdevice,
     features->accelerationStructureCaptureReplay = pdevice->has_set_iova;
     features->descriptorBindingAccelerationStructureUpdateAfterBind = true;
  
@@ -1094,7 +1117,7 @@ index f04183d0..2ac6494d 100644
     /* VK_KHR_compute_shader_derivatives */
     features->computeDerivativeGroupQuads = pdevice->info->chip >= 7;
     features->computeDerivativeGroupLinear = true;
-@@ -1428,6 +1440,10 @@ tu_get_properties(struct tu_physical_device *pdevice,
+@@ -1428,6 +1443,10 @@ tu_get_properties(struct tu_physical_device *pdevice,
     /* VK_KHR_compute_shader_derivatives */
     props->meshAndTaskShaderDerivatives = false;
  
@@ -1105,7 +1128,7 @@ index f04183d0..2ac6494d 100644
     /* VK_KHR_fragment_shading_rate */
     if (pdevice->info->props.has_attachment_shading_rate) {
        props->minFragmentShadingRateAttachmentTexelSize = {8, 8};
-@@ -2370,6 +2386,56 @@ tu_GetPhysicalDeviceMemoryProperties2(VkPhysicalDevice pdev,
+@@ -2370,6 +2389,56 @@ tu_GetPhysicalDeviceMemoryProperties2(VkPhysicalDevice pdev,
     }
  }
  
@@ -1162,33 +1185,66 @@ index f04183d0..2ac6494d 100644
  VKAPI_ATTR VkResult VKAPI_CALL
  tu_GetPhysicalDeviceFragmentShadingRatesKHR(
     VkPhysicalDevice physicalDevice,
+diff --git a/src/freedreno/vulkan/tu_device.h b/src/freedreno/vulkan/tu_device.h
+index ec3be584..10480535 100644
+--- a/src/freedreno/vulkan/tu_device.h
++++ b/src/freedreno/vulkan/tu_device.h
+@@ -123,6 +123,8 @@ struct tu_physical_device
+ 
+    bool has_set_iova;
+    bool has_raytracing;
++   /* KGSL_PROP_IS_MALU_ENABLED: the kernel takes matrix unit jobs. */
++   bool has_malu;
+    bool has_vm_bind;
+    /* Whether a sparse queue can be created. */
+    bool has_sparse;
 diff --git a/src/freedreno/vulkan/tu_knl_kgsl.cc b/src/freedreno/vulkan/tu_knl_kgsl.cc
-index e3204f11..31702fef 100644
+index e3204f11..9fbcf753 100644
 --- a/src/freedreno/vulkan/tu_knl_kgsl.cc
 +++ b/src/freedreno/vulkan/tu_knl_kgsl.cc
-@@ -47,6 +47,9 @@ safe_ioctl(int fd, unsigned long request, void *arg)
-    return ret;
- }
- 
-+/* KGSL GPU_COMMAND flag the Qualcomm driver sets on A850 matrix unit jobs. */
-+#define KGSL_CMDBATCH_MALU 0x00400000
-+
- static int
- kgsl_submitqueue_new(struct tu_device *dev, struct tu_queue *queue)
- {
-@@ -1833,6 +1836,12 @@ kgsl_queue_submit(struct tu_queue *queue, void *_submit,
+@@ -1833,6 +1833,12 @@ kgsl_queue_submit(struct tu_queue *queue, void *_submit,
           .numsyncs = has_sync != 0 ? 1 : 0,
           .context_id = queue->msm_queue_id,
        };
-+      /* Jobs that run A850 matrix unit (MALU) shaders carry this flag, as the
-+       * Qualcomm driver submits them; without it the first MALU instruction
-+       * waits forever.
++      /* Jobs that run matrix unit (MALU) shaders carry this flag: the kernel
++       * then powers the unit on (CP_POWER_CONTROL) before the job. Without it
++       * the first MALU instruction waits forever.
 +       */
 +      if (queue->malu_submit)
-+         req.flags |= KGSL_CMDBATCH_MALU;
++         req.flags |= KGSL_CMDBATCH_USES_MALU;
  
        if (profiling_buffer) {
           req.flags |= KGSL_CMDBATCH_PROFILING;
+@@ -2196,6 +2202,21 @@ tu_kgsl_get_raytracing(int fd)
+    return value;
+ }
+ 
++/* KGSL_PROP_IS_MALU_ENABLED: whether the kernel takes KGSL_CMDBATCH_USES_MALU
++ * jobs. Older kernels (REDMAGIC 12 Pro, December 2026) do not know the
++ * property but take the flag, and the Qualcomm driver never asks, so only an
++ * explicit "no" turns the matrix unit off.
++ */
++static bool
++tu_kgsl_get_malu(int fd)
++{
++   uint32_t value;
++   if (get_kgsl_prop(fd, KGSL_PROP_IS_MALU_ENABLED, &value, sizeof(value)))
++      return true;
++
++   return value;
++}
++
+ VkResult
+ tu_knl_kgsl_load(struct tu_instance *instance, int fd)
+ {
+@@ -2277,6 +2298,7 @@ tu_knl_kgsl_load(struct tu_instance *instance, int fd)
+    device->gmem_base = gmem_iova;
+ 
+    device->has_raytracing = tu_kgsl_get_raytracing(fd);
++   device->has_malu = tu_kgsl_get_malu(fd);
+ 
+    uint64_t ts;
+    device->has_gpu_timestamp = kgsl_read_calibrated_ts(fd, &ts) == 0;
 diff --git a/src/freedreno/vulkan/tu_queue.cc b/src/freedreno/vulkan/tu_queue.cc
 index 87f91953..e6495e8f 100644
 --- a/src/freedreno/vulkan/tu_queue.cc
