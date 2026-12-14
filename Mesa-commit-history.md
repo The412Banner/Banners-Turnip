@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261214](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261214) | 2026-12-14 | [`c7769f6`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/c7769f63f7330d2ab08c39f10ec60948545cac79) | panvk: advertise VK_EXT_external_semaphore_drm_syncobj | Vulkan 1.4.370 |
 | [v27.0.0-20261213-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261213-r3) | 2026-12-13 | [`dbfb907`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/dbfb907dbf0dcc32f49434c7d4d1ba81876ad280) | torx: Lower UNSQUEEZE to PIPE_ML_OPERATION_TYPE_RESHAPE | Vulkan 1.4.370 |
 | [v27.0.0-20261213-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261213-r2) | 2026-12-13 | [`cad5ef5`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/cad5ef5553b83009f6e5c805011b653bd72a46db) | st/mesa: don't pass too many levels to can_create_resource | Vulkan 1.4.370 |
 | [v27.0.0-20261213](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261213) | 2026-12-13 | [`cad5ef5`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/cad5ef5553b83009f6e5c805011b653bd72a46db) | st/mesa: don't pass too many levels to can_create_resource | Vulkan 1.4.370 |
