@@ -280,10 +280,10 @@ index 3f8f0ac4..45cc8500 100644
  bool ir3_nir_lower_load_barycentric_at_offset(nir_shader *shader);
 diff --git a/src/freedreno/ir3/ir3_nir_lower_cooperative_matrix.c b/src/freedreno/ir3/ir3_nir_lower_cooperative_matrix.c
 new file mode 100644
-index 00000000..b0a613a5
+index 00000000..d89a92ea
 --- /dev/null
 +++ b/src/freedreno/ir3/ir3_nir_lower_cooperative_matrix.c
-@@ -0,0 +1,477 @@
+@@ -0,0 +1,513 @@
 +/*
 + * Copyright © 2026 The412Banner (Banners-Turnip)
 + * SPDX-License-Identifier: MIT
@@ -476,6 +476,42 @@ index 00000000..b0a613a5
 +   nir_def *lane = nir_load_subgroup_invocation(b);
 +   nir_def *words = is_load ? NULL : load_cmat(b, intr->src[1]);
 +   nir_def *elems[64];
++
++   /* Row-major: every 32-bit word of a lane is consecutive elements of one
++    * row, and VUID-RuntimeSpirv-OpCooperativeMatrixLoadKHR-08986 makes the
++    * pointer and the stride aligned to min(16 bytes, one row), so whole words
++    * can be loaded and stored (the Qualcomm driver does the same).
++    */
++   const unsigned per = cmat_per_word(desc);
++   const unsigned row_bytes = desc.cols * bits / 8;
++   if (row_major && row_bytes >= 4 && length % per == 0) {
++      const unsigned align = MIN2(16, row_bytes);
++      nir_deref_instr *wd = nir_build_deref_cast(b, &deref->def, deref->modes,
++                                                 glsl_uint_type(), 4);
++      nir_def *wstride = per > 1 ? nir_udiv_imm(b, stride, per) : stride;
++      nir_def *out[NIR_MAX_VEC_COMPONENTS];
++      for (unsigned w = 0; w < length / per; w++) {
++         nir_def *row, *col;
++         cmat_elem_pos(b, desc, lane, w * per, &row, &col);
++         nir_def *idx = nir_iadd(b, nir_imul(b, nir_u2uN(b, row, idx_bits), wstride),
++                                 nir_u2uN(b, per > 1 ? nir_udiv_imm(b, col, per) : col,
++                                          idx_bits));
++         nir_deref_instr *el = nir_build_deref_ptr_as_array(b, wd, idx);
++         unsigned off = (desc.use == GLSL_CMAT_USE_B) ? 0 : (w * 4) % align;
++         el = nir_build_deref_cast_with_alignment(b, &el->def, deref->modes,
++                                                  glsl_uint_type(), 4,
++                                                  desc.use == GLSL_CMAT_USE_B ? 4 : align,
++                                                  off);
++         if (is_load)
++            out[w] = nir_load_deref(b, el);
++         else
++            nir_store_deref(b, el, nir_channel(b, words, w), 1);
++      }
++      if (is_load)
++         store_cmat(b, intr->src[0], nir_vec(b, out, length / per));
++      nir_instr_remove(&intr->instr);
++      return true;
++   }
 +
 +   for (unsigned e = 0; e < length; e++) {
 +      nir_def *row, *col;

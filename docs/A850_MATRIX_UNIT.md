@@ -62,6 +62,17 @@ layout and N = 16.
 - `SP_CS_CNTL_1` bit 9, `SP_CS_WGE_CNTL` bits 13-15, register `0xaaf5` = 8 (plain register write),
   `SP_CS_HYSTERESIS` = `0xd00`, register footprint at least 16: all as the Qualcomm driver.
 
+## Speed (DriverLab speed test `matrix` / `matrix8`, REDMAGIC 12 Pro, GPU time, two runs)
+
+| | Qualcomm driver | Banners-AIO |
+|---|---|---|
+| fp16 (TFLOPS) | 14.7 / 10.3 | 13.4 / 10.0 |
+| int8 -> int32 (TOPS) | 21.3 / 14.9 | 19.5 / 18.3 |
+
+The second runs are slower on both drivers (the phone was warmer). Row-major loads and stores move whole
+32-bit words, as the Qualcomm driver does (VUID-RuntimeSpirv-OpCooperativeMatrixLoadKHR-08986 makes the rows
+aligned); column-major ones still go element by element.
+
 ## Code
 
 - `patches/one/malu/0001-tu-ir3-a850-matrix-unit-cooperative-matrix.patch`, applied by
