@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261216-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261216-r3) | 2026-12-16 | [`d3833b6`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/d3833b65ac4afaaa97aa26cd38b9c3a40a1c910a) | gamma/radv: Fix parsing ray history | Vulkan 1.4.370 |
 | [v27.0.0-20261216-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261216-r2) | 2026-12-16 | [`d28f5cd`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/d28f5cd425802482854a4fb0965caea992abb49c) | etnaviv/layout: Add MSAA TS formats to table | Vulkan 1.4.370 |
 | [v27.0.0-20261216](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261216) | 2026-12-16 | [`31e8959`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/31e895927fa15169ba1cb278007adf3cfc040fa5) | wsi/win32: fix RGBA swapchains | Vulkan 1.4.370 |
 | [v27.0.0-20261215-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261215-r2) | 2026-12-15 | [`3ce7068`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3ce7068f30f24cf3989fcd353d4b8dd5ebc1a369) | etnaviv: Support ARB_texture_gather | Vulkan 1.4.370 |

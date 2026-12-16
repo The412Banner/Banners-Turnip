@@ -133,12 +133,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.370 |
-| **Commit** | [`d28f5cd`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/d28f5cd425802482854a4fb0965caea992abb49c) |
+| **Commit** | [`d3833b6`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/d3833b65ac4afaaa97aa26cd38b9c3a40a1c910a) |
 | **Commit date** | 2026-12-16 |
-| **Commit title** | etnaviv/layout: Add MSAA TS formats to table |
+| **Commit title** | gamma/radv: Fix parsing ray history |
 | **Build date** | 20261216 |
 | **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
-| **Release** | [v27.0.0-20261216-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261216-r2) |
+| **Release** | [v27.0.0-20261216-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261216-r3) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -148,6 +148,7 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261216-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261216-r3) | 2026-12-16 | [`d3833b6`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/d3833b65ac4afaaa97aa26cd38b9c3a40a1c910a) | gamma/radv: Fix parsing ray history | Vulkan 1.4.370 |
 | [v27.0.0-20261216-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261216-r2) | 2026-12-16 | [`d28f5cd`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/d28f5cd425802482854a4fb0965caea992abb49c) | etnaviv/layout: Add MSAA TS formats to table | Vulkan 1.4.370 |
 | [v27.0.0-20261216](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261216) | 2026-12-16 | [`31e8959`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/31e895927fa15169ba1cb278007adf3cfc040fa5) | wsi/win32: fix RGBA swapchains | Vulkan 1.4.370 |
 <!-- RECENT_BUILDS_END -->
