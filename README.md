@@ -133,12 +133,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.370 |
-| **Commit** | [`3ce7068`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3ce7068f30f24cf3989fcd353d4b8dd5ebc1a369) |
-| **Commit date** | 2026-12-15 |
-| **Commit title** | etnaviv: Support ARB_texture_gather |
-| **Build date** | 20261215 |
+| **Commit** | [`31e8959`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/31e895927fa15169ba1cb278007adf3cfc040fa5) |
+| **Commit date** | 2026-12-16 |
+| **Commit title** | wsi/win32: fix RGBA swapchains |
+| **Build date** | 20261216 |
 | **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
-| **Release** | [v27.0.0-20261215-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261215-r2) |
+| **Release** | [v27.0.0-20261216](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261216) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -148,9 +148,8 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261216](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261216) | 2026-12-16 | [`31e8959`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/31e895927fa15169ba1cb278007adf3cfc040fa5) | wsi/win32: fix RGBA swapchains | Vulkan 1.4.370 |
 | [v27.0.0-20261215-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261215-r2) | 2026-12-15 | [`3ce7068`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3ce7068f30f24cf3989fcd353d4b8dd5ebc1a369) | etnaviv: Support ARB_texture_gather | Vulkan 1.4.370 |
-| [v27.0.0-20261215](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261215) | 2026-12-15 | [`d65430a`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/d65430a4a24f3ff5b85446bda46aa35baf0aaeb9) | jay: SLICE_REPACK is shuffle-like | Vulkan 1.4.370 |
-| [v27.0.0-20261214](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261214) | 2026-12-14 | [`c7769f6`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/c7769f63f7330d2ab08c39f10ec60948545cac79) | panvk: advertise VK_EXT_external_semaphore_drm_syncobj | Vulkan 1.4.370 |
 <!-- RECENT_BUILDS_END -->
 
 ---

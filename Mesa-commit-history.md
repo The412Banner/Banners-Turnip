@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261216](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261216) | 2026-12-16 | [`31e8959`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/31e895927fa15169ba1cb278007adf3cfc040fa5) | wsi/win32: fix RGBA swapchains | Vulkan 1.4.370 |
 | [v27.0.0-20261215-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261215-r2) | 2026-12-15 | [`3ce7068`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3ce7068f30f24cf3989fcd353d4b8dd5ebc1a369) | etnaviv: Support ARB_texture_gather | Vulkan 1.4.370 |
 | [v27.0.0-20261215](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261215) | 2026-12-14 | [`d65430a`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/d65430a4a24f3ff5b85446bda46aa35baf0aaeb9) | jay: SLICE_REPACK is shuffle-like | Vulkan 1.4.370 |
 | [v27.0.0-20261214](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261214) | 2026-12-14 | [`c7769f6`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/c7769f63f7330d2ab08c39f10ec60948545cac79) | panvk: advertise VK_EXT_external_semaphore_drm_syncobj | Vulkan 1.4.370 |
