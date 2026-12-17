@@ -133,12 +133,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.370 |
-| **Commit** | [`15d5244`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/15d52443446d322a8cf603311e73682b82923e3e) |
+| **Commit** | [`d23d8d2`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/d23d8d26455d24249fd5bfd9aa0b78044c6c388c) |
 | **Commit date** | 2026-12-17 |
-| **Commit title** | nir/opt_algebraic: Drop additions of the bit size from shifts. |
+| **Commit title** | ci: Add ML tests for Teflon on Amlogic A311D |
 | **Build date** | 20261217 |
 | **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
-| **Release** | [v27.0.0-20261217-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261217-r4) |
+| **Release** | [v27.0.0-20261217-r5](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261217-r5) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -148,11 +148,11 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261217-r5](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261217-r5) | 2026-12-17 | [`d23d8d2`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/d23d8d26455d24249fd5bfd9aa0b78044c6c388c) | ci: Add ML tests for Teflon on Amlogic A311D | Vulkan 1.4.370 |
 | [v27.0.0-20261217-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261217-r4) | 2026-12-17 | [`15d5244`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/15d52443446d322a8cf603311e73682b82923e3e) | nir/opt_algebraic: Drop additions of the bit size from shifts. | Vulkan 1.4.370 |
 | [v27.0.0-20261217-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261217-r3) | 2026-12-17 | [`4fee582`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/4fee582ed15a46556d4fbe46b82e0df6b75843bd) | vulkan/frame_pacer: use the time any queue is busy as the frame time | Vulkan 1.4.370 |
 | [v27.0.0-20261217-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261217-r2) | 2026-12-17 | [`cb87c77`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/cb87c77e7cc8ed8506f9e72ddbd16e285a4d4384) | ac/rgp: zero-initialize note_hdr and elf_hdr to avoid uninitialized padding | Vulkan 1.4.370 |
 | [v27.0.0-20261217](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261217) | 2026-12-17 | [`5cc1558`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/5cc155866d44287fcbdc43ba73a8ee4caf8bd30b) | earthqaic: Assert shader stage and index | Vulkan 1.4.370 |
-| [v27.0.0-20261216-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261216-r3) | 2026-12-16 | [`d3833b6`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/d3833b65ac4afaaa97aa26cd38b9c3a40a1c910a) | gamma/radv: Fix parsing ray history | Vulkan 1.4.370 |
 <!-- RECENT_BUILDS_END -->
 
 ---

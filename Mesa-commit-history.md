@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261217-r5](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261217-r5) | 2026-12-17 | [`d23d8d2`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/d23d8d26455d24249fd5bfd9aa0b78044c6c388c) | ci: Add ML tests for Teflon on Amlogic A311D | Vulkan 1.4.370 |
 | [v27.0.0-20261217-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261217-r4) | 2026-12-17 | [`15d5244`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/15d52443446d322a8cf603311e73682b82923e3e) | nir/opt_algebraic: Drop additions of the bit size from shifts. | Vulkan 1.4.370 |
 | [v27.0.0-20261217-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261217-r3) | 2026-12-17 | [`4fee582`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/4fee582ed15a46556d4fbe46b82e0df6b75843bd) | vulkan/frame_pacer: use the time any queue is busy as the frame time | Vulkan 1.4.370 |
 | [v27.0.0-20261217-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261217-r2) | 2026-12-17 | [`cb87c77`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/cb87c77e7cc8ed8506f9e72ddbd16e285a4d4384) | ac/rgp: zero-initialize note_hdr and elf_hdr to avoid uninitialized padding | Vulkan 1.4.370 |
