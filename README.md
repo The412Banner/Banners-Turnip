@@ -133,12 +133,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.370 |
-| **Commit** | [`e174899`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/e174899d8026b3993e9e5c345e145e42b8d05f41) |
+| **Commit** | [`41b693e`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/41b693e0d018946032c0e8f1d2a17367264eb883) |
 | **Commit date** | 2026-12-18 |
-| **Commit title** | jay: account for EOT registers in preload demand |
+| **Commit title** | ci: Test Teflon on Rockchip RK3588 |
 | **Build date** | 20261218 |
 | **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
-| **Release** | [v27.0.0-20261218-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261218-r3) |
+| **Release** | [v27.0.0-20261218-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261218-r4) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -148,11 +148,11 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261218-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261218-r4) | 2026-12-18 | [`41b693e`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/41b693e0d018946032c0e8f1d2a17367264eb883) | ci: Test Teflon on Rockchip RK3588 | Vulkan 1.4.370 |
 | [v27.0.0-20261218-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261218-r3) | 2026-12-18 | [`e174899`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/e174899d8026b3993e9e5c345e145e42b8d05f41) | jay: account for EOT registers in preload demand | Vulkan 1.4.370 |
 | [v27.0.0-20261218-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261218-r2) | 2026-12-18 | [`b5fa528`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/b5fa528e7454ef627760bf24ade1743848e88271) | etnaviv/layout: Add BGRA vertex fetch for B8G8R8A8_UNORM | Vulkan 1.4.370 |
 | [v27.0.0-20261218](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261218) | 2026-12-18 | [`8be58d9`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/8be58d950fd37d53c0809b639972d95176daa98a) | glx/apple: Accept a NULL config and attribute list in applegl_create_pbuffer | Vulkan 1.4.370 |
 | [v27.0.0-20261217-r5](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261217-r5) | 2026-12-17 | [`d23d8d2`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/d23d8d26455d24249fd5bfd9aa0b78044c6c388c) | ci: Add ML tests for Teflon on Amlogic A311D | Vulkan 1.4.370 |
-| [v27.0.0-20261217-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261217-r4) | 2026-12-17 | [`15d5244`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/15d52443446d322a8cf603311e73682b82923e3e) | nir/opt_algebraic: Drop additions of the bit size from shifts. | Vulkan 1.4.370 |
 <!-- RECENT_BUILDS_END -->
 
 ---
