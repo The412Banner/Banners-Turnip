@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261219-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261219-r4) | 2026-12-19 | [`c3d4571`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/c3d4571baa171bbab761008e3561b4fb02241ac9) | nir: remove fdph as a core opcode | Vulkan 1.4.370 |
 | [v27.0.0-20261219-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261219-r3) | 2026-12-19 | [`8deb205`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/8deb2050a6269f166f66db934d8d6bb0ff1f6c37) | meson: enable gallium driver and wayland platform on MacOS | Vulkan 1.4.370 |
 | [v27.0.0-20261219-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261219-r2) | 2026-12-19 | [`a5976c1`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/a5976c1705b74c05b8c4c04bc0f9443a2186b51f) | glsl: write the uniform storage index from the resource pointer | Vulkan 1.4.370 |
 | [v27.0.0-20261219](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261219) | 2026-12-18 | [`dd913c8`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/dd913c801cee5d903c32fa06779918cf6b23a3c0) | meson: re-enable microsoft-enum-value diagnostic flag | Vulkan 1.4.370 |
