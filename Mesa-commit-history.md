@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261219](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261219) | 2026-12-18 | [`dd913c8`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/dd913c801cee5d903c32fa06779918cf6b23a3c0) | meson: re-enable microsoft-enum-value diagnostic flag | Vulkan 1.4.370 |
 | [v27.0.0-20261218-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261218-r4) | 2026-12-18 | [`41b693e`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/41b693e0d018946032c0e8f1d2a17367264eb883) | ci: Test Teflon on Rockchip RK3588 | Vulkan 1.4.370 |
 | [v27.0.0-20261218-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261218-r3) | 2026-12-18 | [`e174899`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/e174899d8026b3993e9e5c345e145e42b8d05f41) | jay: account for EOT registers in preload demand | Vulkan 1.4.370 |
 | [v27.0.0-20261218-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261218-r2) | 2026-12-18 | [`b5fa528`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/b5fa528e7454ef627760bf24ade1743848e88271) | etnaviv/layout: Add BGRA vertex fetch for B8G8R8A8_UNORM | Vulkan 1.4.370 |
