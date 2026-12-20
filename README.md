@@ -133,12 +133,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.370 |
-| **Commit** | [`6e089a5`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/6e089a555ae9305aae1542a5dd9cede03680e3f0) |
+| **Commit** | [`3d8cf51`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3d8cf514edb55209111fbda3dbc6d6cb48717af0) |
 | **Commit date** | 2026-12-20 |
-| **Commit title** | jay: Fix indexing TCS/GS icp_handles |
+| **Commit title** | jay: Filter out header and position from inputs_read |
 | **Build date** | 20261220 |
-| **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
-| **Release** | [v27.0.0-20261220-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261220-r2) |
+| **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 0 ZIPs · Linux runtime: 5 ZIPs |
+| **Release** | [v27.0.0-20261220-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261220-r3) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -148,10 +148,10 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261220-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261220-r3) | 2026-12-20 | [`3d8cf51`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3d8cf514edb55209111fbda3dbc6d6cb48717af0) | jay: Filter out header and position from inputs_read | Vulkan 1.4.370 |
 | [v27.0.0-20261220-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261220-r2) | 2026-12-20 | [`6e089a5`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/6e089a555ae9305aae1542a5dd9cede03680e3f0) | jay: Fix indexing TCS/GS icp_handles | Vulkan 1.4.370 |
 | [v27.0.0-20261220](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261220) | 2026-12-20 | [`3330365`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3330365c239819d7be054920f5d0485bed909b89) | nvk/ci: introduce a cut-down ad107-vkcts job | Vulkan 1.4.370 |
 | [v27.0.0-20261219-r6](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261219-r6) | 2026-12-19 | [`2cb8e8d`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/2cb8e8d37358242a068e7449ced9058890141538) | anv/bvh/encode: For skewed tree, calculate valid children | Vulkan 1.4.370 |
-| [v27.0.0-20261219-r5](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261219-r5) | 2026-12-19 | [`49f4218`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/49f42186a8f84cf65f4c155f0424d2847b012c74) | glx: Enable DRI drawable queries and pixmaps on macOS | Vulkan 1.4.370 |
 <!-- RECENT_BUILDS_END -->
 
 ---
