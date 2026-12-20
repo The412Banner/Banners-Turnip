@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261220-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261220-r2) | 2026-12-20 | [`6e089a5`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/6e089a555ae9305aae1542a5dd9cede03680e3f0) | jay: Fix indexing TCS/GS icp_handles | Vulkan 1.4.370 |
 | [v27.0.0-20261220](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261220) | 2026-12-20 | [`3330365`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3330365c239819d7be054920f5d0485bed909b89) | nvk/ci: introduce a cut-down ad107-vkcts job | Vulkan 1.4.370 |
 | [v27.0.0-20261219-r6](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261219-r6) | 2026-12-19 | [`2cb8e8d`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/2cb8e8d37358242a068e7449ced9058890141538) | anv/bvh/encode: For skewed tree, calculate valid children | Vulkan 1.4.370 |
 | [v27.0.0-20261219-r5](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261219-r5) | 2026-12-19 | [`49f4218`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/49f42186a8f84cf65f4c155f0424d2847b012c74) | glx: Enable DRI drawable queries and pixmaps on macOS | Vulkan 1.4.370 |
