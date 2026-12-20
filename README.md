@@ -133,12 +133,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.370 |
-| **Commit** | [`2cb8e8d`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/2cb8e8d37358242a068e7449ced9058890141538) |
-| **Commit date** | 2026-12-19 |
-| **Commit title** | anv/bvh/encode: For skewed tree, calculate valid children |
-| **Build date** | 20261219 |
+| **Commit** | [`3330365`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3330365c239819d7be054920f5d0485bed909b89) |
+| **Commit date** | 2026-12-20 |
+| **Commit title** | nvk/ci: introduce a cut-down ad107-vkcts job |
+| **Build date** | 20261220 |
 | **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
-| **Release** | [v27.0.0-20261219-r6](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261219-r6) |
+| **Release** | [v27.0.0-20261220](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261220) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -148,12 +148,10 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261220](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261220) | 2026-12-20 | [`3330365`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3330365c239819d7be054920f5d0485bed909b89) | nvk/ci: introduce a cut-down ad107-vkcts job | Vulkan 1.4.370 |
 | [v27.0.0-20261219-r6](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261219-r6) | 2026-12-19 | [`2cb8e8d`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/2cb8e8d37358242a068e7449ced9058890141538) | anv/bvh/encode: For skewed tree, calculate valid children | Vulkan 1.4.370 |
 | [v27.0.0-20261219-r5](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261219-r5) | 2026-12-19 | [`49f4218`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/49f42186a8f84cf65f4c155f0424d2847b012c74) | glx: Enable DRI drawable queries and pixmaps on macOS | Vulkan 1.4.370 |
 | [v27.0.0-20261219-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261219-r4) | 2026-12-19 | [`c3d4571`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/c3d4571baa171bbab761008e3561b4fb02241ac9) | nir: remove fdph as a core opcode | Vulkan 1.4.370 |
-| [v27.0.0-20261219-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261219-r3) | 2026-12-19 | [`8deb205`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/8deb2050a6269f166f66db934d8d6bb0ff1f6c37) | meson: enable gallium driver and wayland platform on MacOS | Vulkan 1.4.370 |
-| [v27.0.0-20261219-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261219-r2) | 2026-12-19 | [`a5976c1`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/a5976c1705b74c05b8c4c04bc0f9443a2186b51f) | glsl: write the uniform storage index from the resource pointer | Vulkan 1.4.370 |
-| [v27.0.0-20261219](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261219) | 2026-12-19 | [`dd913c8`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/dd913c801cee5d903c32fa06779918cf6b23a3c0) | meson: re-enable microsoft-enum-value diagnostic flag | Vulkan 1.4.370 |
 <!-- RECENT_BUILDS_END -->
 
 ---
