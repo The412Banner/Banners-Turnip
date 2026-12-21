@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261221](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261221) | 2026-12-20 | [`116fd76`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/116fd763a9c37eb13ad8988f5b90e6fd9a0f28bf) | pvr, pco: gate 2D view of 3D tex op behind sampler2DViewOf3D | Vulkan 1.4.370 |
 | [v27.0.0-20261220-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261220-r3) | 2026-12-20 | [`3d8cf51`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3d8cf514edb55209111fbda3dbc6d6cb48717af0) | jay: Filter out header and position from inputs_read | Vulkan 1.4.370 |
 | [v27.0.0-20261220-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261220-r2) | 2026-12-20 | [`6e089a5`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/6e089a555ae9305aae1542a5dd9cede03680e3f0) | jay: Fix indexing TCS/GS icp_handles | Vulkan 1.4.370 |
 | [v27.0.0-20261220](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261220) | 2026-12-20 | [`3330365`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3330365c239819d7be054920f5d0485bed909b89) | nvk/ci: introduce a cut-down ad107-vkcts job | Vulkan 1.4.370 |
