@@ -133,12 +133,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.370 |
-| **Commit** | [`103bc13`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/103bc1356299e752dadf467029ee105ec2b62ab7) |
+| **Commit** | [`f5b314d`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/f5b314d7e32c9c501700d54cb0204f39627680d0) |
 | **Commit date** | 2026-12-21 |
-| **Commit title** | build: Deprecate gfxstream |
-| **Build date** | 20261221 |
+| **Commit title** | nvk,nak,util: Use the util shader stats helpers for NAK |
+| **Build date** | 20261222 |
 | **Downloads** | X11 / AdrenoTools: 4 ZIPs · Bannerlator Wayland: 0 ZIPs · Linux runtime: 4 ZIPs |
-| **Release** | [v27.0.0-20261221-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261221-r3) |
+| **Release** | [v27.0.0-20261222](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261222) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -148,11 +148,10 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261222](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261222) | 2026-12-22 | [`f5b314d`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/f5b314d7e32c9c501700d54cb0204f39627680d0) | nvk,nak,util: Use the util shader stats helpers for NAK | Vulkan 1.4.370 |
 | [v27.0.0-20261221-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261221-r3) | 2026-12-21 | [`103bc13`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/103bc1356299e752dadf467029ee105ec2b62ab7) | build: Deprecate gfxstream | Vulkan 1.4.370 |
 | [v27.0.0-20261221-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261221-r2) | 2026-12-21 | [`a944162`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/a9441627c9a2e98470315328e392680e56043a9a) | rusticl: advertize support for SPV_INTEL_fp_fast_math_mode | Vulkan 1.4.370 |
 | [v27.0.0-20261221](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261221) | 2026-12-21 | [`116fd76`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/116fd763a9c37eb13ad8988f5b90e6fd9a0f28bf) | pvr, pco: gate 2D view of 3D tex op behind sampler2DViewOf3D | Vulkan 1.4.370 |
-| [v27.0.0-20261220-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261220-r3) | 2026-12-20 | [`3d8cf51`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3d8cf514edb55209111fbda3dbc6d6cb48717af0) | jay: Filter out header and position from inputs_read | Vulkan 1.4.370 |
-| [v27.0.0-20261220-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261220-r2) | 2026-12-20 | [`6e089a5`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/6e089a555ae9305aae1542a5dd9cede03680e3f0) | jay: Fix indexing TCS/GS icp_handles | Vulkan 1.4.370 |
 <!-- RECENT_BUILDS_END -->
 
 ---
