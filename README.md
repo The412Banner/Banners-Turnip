@@ -133,12 +133,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.370 |
-| **Commit** | [`ec5742c`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/ec5742c87057b8e282168f4618d89f56b43516b8) |
+| **Commit** | [`7f2a03c`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/7f2a03c1b5e7a8bc1105d189f12743e265f60ac1) |
 | **Commit date** | 2026-12-22 |
-| **Commit title** | tu: Enable buffer range emulation for modern Ubisoft Anvil games |
+| **Commit title** | tu: Preserve VS state invalidation when uploading indirect driver_params UBO |
 | **Build date** | 20261222 |
-| **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
-| **Release** | [v27.0.0-20261222-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261222-r3) |
+| **Downloads** | X11 / AdrenoTools: 3 ZIPs · Bannerlator Wayland: 3 ZIPs · Linux runtime: 3 ZIPs |
+| **Release** | [v27.0.0-20261222-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261222-r4) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -148,10 +148,10 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261222-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261222-r4) | 2026-12-22 | [`7f2a03c`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/7f2a03c1b5e7a8bc1105d189f12743e265f60ac1) | tu: Preserve VS state invalidation when uploading indirect driver_params UBO | Vulkan 1.4.370 |
 | [v27.0.0-20261222-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261222-r3) | 2026-12-22 | [`ec5742c`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/ec5742c87057b8e282168f4618d89f56b43516b8) | tu: Enable buffer range emulation for modern Ubisoft Anvil games | Vulkan 1.4.370 |
 | [v27.0.0-20261222-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261222-r2) | 2026-12-22 | [`4104022`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/410402205e4a54f6b596f30afbfa48903b2a574b) | freedreno/ci: drop newly passing r600 create release buffer bug xfail | Vulkan 1.4.370 |
 | [v27.0.0-20261222](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261222) | 2026-12-22 | [`f5b314d`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/f5b314d7e32c9c501700d54cb0204f39627680d0) | nvk,nak,util: Use the util shader stats helpers for NAK | Vulkan 1.4.370 |
-| [v27.0.0-20261221-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261221-r3) | 2026-12-21 | [`103bc13`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/103bc1356299e752dadf467029ee105ec2b62ab7) | build: Deprecate gfxstream | Vulkan 1.4.370 |
 <!-- RECENT_BUILDS_END -->
 
 ---
