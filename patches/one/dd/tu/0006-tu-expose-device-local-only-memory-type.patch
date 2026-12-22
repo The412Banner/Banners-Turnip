@@ -36,10 +36,7 @@ index 0558c84d..8f813dd5 100644
          <engine engine_name_match="ANGLE">
              <!--
                 ANGLE uses customBorderColorWithoutFormat on D24S8 and doesn't check
-@@ -146,17 +149,6 @@
-         <application name="UNCHARTED: Legacy of Thieves Collection" application_name_match="^(u4|tll)(-l)?[.]exe$">
-             <option name="tu_enable_ssbo_emulation" value="true" />
-         </application>
+@@ -149,14 +152,3 @@
 -        <application name="Red Dead Redemption 2" application_name_match="Red Dead Redemption 2">
 -            <!-- RDR2's native Vulkan renderer reports this application name
 -                 (its D3D12/vkd3d-proton path reports the executable name

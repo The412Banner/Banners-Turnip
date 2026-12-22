@@ -21,7 +21,7 @@ jobs:
           { grep -rl packages.microsoft.com /etc/apt/sources.list.d/ 2>/dev/null || true; } | xargs -r sudo rm -f
           sudo apt-get update || { sleep 15; sudo apt-get update; }
           sudo apt-get install -y ninja-build patchelf unzip flex bison git perl python3-pip glslang-tools curl zip
-          pip3 install --break-system-packages meson mako
+          pip3 install --break-system-packages meson==1.12.1 mako
 
       - name: Build Drivers
         run: |

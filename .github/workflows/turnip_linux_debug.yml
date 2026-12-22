@@ -32,7 +32,7 @@ jobs:
           sudo apt-get install -y ninja-build unzip flex bison cmake glslang-tools curl pkg-config \
             gcc-aarch64-linux-gnu g++-aarch64-linux-gnu binutils-aarch64-linux-gnu \
             python3-pip zip patch tar zstd xz-utils
-          pip3 install --break-system-packages 'meson>=1.5' mako pyyaml packaging
+          pip3 install --break-system-packages meson==1.12.1 mako pyyaml packaging
       - name: Build (Linux, symbols kept)
         env:
           MESA_COMMIT: ${{ inputs.mesa_commit }}

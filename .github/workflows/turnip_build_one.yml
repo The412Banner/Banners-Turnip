@@ -95,7 +95,7 @@ jobs:
           { grep -rl packages.microsoft.com /etc/apt/sources.list.d/ 2>/dev/null || true; } | xargs -r sudo rm -f
           sudo apt-get update || { sleep 15; sudo apt-get update; }
           sudo apt-get install -y ninja-build patchelf unzip flex bison git perl python3-pip glslang-tools curl zip patch
-          pip3 install --break-system-packages meson mako
+          pip3 install --break-system-packages meson==1.12.1 mako
 
       - name: Build
         env:
@@ -174,7 +174,7 @@ jobs:
           sudo apt-get update || { sleep 15; sudo apt-get update; }
           sudo apt-get install -y ninja-build unzip flex bison glslang-tools curl ccache pkg-config \
             clang lld llvm python3-pip zip patch binutils
-          pip3 install --break-system-packages meson mako pyyaml packaging
+          pip3 install --break-system-packages meson==1.12.1 mako pyyaml packaging
 
       - name: Build (Wayland)
         run: |
@@ -234,7 +234,7 @@ jobs:
           sudo apt-get install -y ninja-build unzip flex bison cmake glslang-tools curl pkg-config \
             gcc-aarch64-linux-gnu g++-aarch64-linux-gnu binutils-aarch64-linux-gnu \
             python3-pip zip patch tar zstd xz-utils
-          pip3 install --break-system-packages 'meson>=1.5' mako pyyaml packaging
+          pip3 install --break-system-packages meson==1.12.1 mako pyyaml packaging
           meson --version && aarch64-linux-gnu-gcc --version | head -1
 
       - name: Build (Linux)

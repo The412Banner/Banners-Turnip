@@ -172,7 +172,7 @@ jobs:
           bash .github/scripts/apt_sources_repair.sh
           sudo apt-get update || { sleep 15; sudo apt-get update; }
           sudo apt-get install -y ninja-build patchelf unzip flex bison git perl python3-pip glslang-tools curl zip patch
-          pip3 install --break-system-packages meson mako
+          pip3 install --break-system-packages meson==1.12.1 mako
 
       - name: Build
         run: |
@@ -306,7 +306,7 @@ jobs:
           sudo apt-get update || { sleep 15; sudo apt-get update; }
           sudo apt-get install -y ninja-build unzip flex bison glslang-tools curl ccache pkg-config \
             clang lld llvm python3-pip zip patch binutils
-          pip3 install --break-system-packages meson mako pyyaml packaging
+          pip3 install --break-system-packages meson==1.12.1 mako pyyaml packaging
 
       - name: Driver file name
         id: names
@@ -413,7 +413,7 @@ jobs:
             gcc-aarch64-linux-gnu g++-aarch64-linux-gnu binutils-aarch64-linux-gnu \
             python3-pip zip patch tar zstd xz-utils
           # Ubuntu ships meson 1.3; Mesa 26.x needs >= 1.4, so take it from pip.
-          pip3 install --break-system-packages 'meson>=1.5' mako pyyaml packaging
+          pip3 install --break-system-packages meson==1.12.1 mako pyyaml packaging
           meson --version && aarch64-linux-gnu-gcc --version | head -1
 
       - name: Driver file name
