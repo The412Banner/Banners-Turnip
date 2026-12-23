@@ -35,6 +35,15 @@ for p in ${series[@]+"${series[@]}"}; do
 	[ "$rc" = 0 ] || { echo "[common] $(basename "$p") did not apply cleanly (patch exit $rc) - rebase it onto this Mesa, or drop it if upstream has the fix" >&2; exit 1; }
 done
 
+# Mesa 7f2a03c1 (2026-12-22) made tu6_emit_vs_params a template on the chip; winnative/0001 (mesh
+# draws, tu_mesh_draw<CHIP>) still calls it the old way, which applies but does not compile.
+cmdbuf=src/freedreno/vulkan/tu_cmd_buffer.cc
+if [ "$a8xx" = 1 ] && grep -q "tu6_emit_vs_params<CHIP>(" "$cmdbuf"; then
+	sed -i 's/tu6_emit_vs_params(cmd, NULL, 0, 0, 0);/tu6_emit_vs_params<CHIP>(cmd, NULL, 0, 0, 0);/' "$cmdbuf"
+	! grep -q "tu6_emit_vs_params(cmd," "$cmdbuf" \
+		|| { echo "[common] a call of tu6_emit_vs_params without <CHIP> is left in $cmdbuf" >&2; exit 1; }
+fi
+
 # Every driver: Mesa MR 46551 (A8xx VPC cache group typos from d6007622); see the script.
 python3 "$here/mr46551_vpc_typos.py" || { echo "[common] mr46551_vpc_typos.py failed" >&2; exit 1; }
 

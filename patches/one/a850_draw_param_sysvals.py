@@ -195,6 +195,16 @@ replace(
 # plain draws keep CP_DRAW_INDX_OFFSET). Multi-draws go out as ONE packet with DRAW_COUNT n,
 # so the hardware numbers the draws (Qualcomm: draw_index.draw_indexed, DRAW_COUNT 3).
 CMD = "src/freedreno/vulkan/tu_cmd_buffer.cc"
+# Mesa 7f2a03c1 (2026-12-22) made tu6_emit_vs_params a template on the chip.
+EMIT_VS_PARAMS = ("tu6_emit_vs_params<CHIP>"
+                  if "tu6_emit_vs_params<CHIP>(" in Path(CMD).read_text() else "tu6_emit_vs_params")
+
+
+def replace_cmd(old, new, what):
+    replace(CMD, old.replace("@EMIT_VS_PARAMS@", EMIT_VS_PARAMS),
+            new.replace("@EMIT_VS_PARAMS@", EMIT_VS_PARAMS), what)
+
+
 HELPER = (
     "/* Adreno 850 (Banners-AIO): see a850_draw_param_sysvals.py. DST_OFF is always 0 on the\n"
     " * A850 (its SQE does not fill the driver params; the Qualcomm driver never sets it).\n"
@@ -251,7 +261,7 @@ HELPER = (
     "   uint32_t remaining = count, draw_id_offset = 0;\n"
     "   do {\n"
     "      const uint32_t chunk = MIN2(remaining, limit);\n"
-    "      tu6_emit_vs_params(cmd, NULL, 0, 0, 0, draw_id_offset);\n"
+    "      @EMIT_VS_PARAMS@(cmd, NULL, 0, 0, 0, draw_id_offset);\n"
     "      if (draw_id_offset == 0) {\n"
     "         tu6_draw_common<CHIP>(cmd, cs, indexed, 0);\n"
     "      } else if (cmd->state.dirty & TU_CMD_DIRTY_VS_PARAMS) {\n"
@@ -301,7 +311,7 @@ HELPER = (
     "   uint32_t remaining = count, draw_id_offset = 0;\n"
     "   do {\n"
     "      const uint32_t chunk = MIN2(remaining, limit);\n"
-    "      tu6_emit_vs_params(cmd, NULL, 0, 0, 0, draw_id_offset);\n"
+    "      @EMIT_VS_PARAMS@(cmd, NULL, 0, 0, 0, draw_id_offset);\n"
     "      if (draw_id_offset == 0) {\n"
     "         tu6_draw_common<CHIP>(cmd, cs, indexed, 0);\n"
     "      } else if (cmd->state.dirty & TU_CMD_DIRTY_VS_PARAMS) {\n"
@@ -338,15 +348,13 @@ HELPER = (
     "}\n"
     "\n"
 )
-replace(
-    CMD,
+replace_cmd(
     "template <chip CHIP>\nVKAPI_ATTR void VKAPI_CALL\ntu_CmdDraw(VkCommandBuffer commandBuffer,\n",
     HELPER + "template <chip CHIP>\nVKAPI_ATTR void VKAPI_CALL\ntu_CmdDraw(VkCommandBuffer commandBuffer,\n",
     "A850 direct draws as indirect (helpers)",
 )
-replace(
-    CMD,
-    "   tu6_emit_vs_params(cmd, NULL, 0, firstVertex, firstInstance);\n"
+replace_cmd(
+    "   @EMIT_VS_PARAMS@(cmd, NULL, 0, firstVertex, firstInstance);\n"
     "\n"
     "   tu6_draw_common<CHIP>(cmd, cs, false, vertexCount);\n",
     "   if (CHIP == A8XX && tu_a850_draw_as_indirect(cmd)) {\n"
@@ -359,14 +367,13 @@ replace(
     "      return;\n"
     "   }\n"
     "\n"
-    "   tu6_emit_vs_params(cmd, NULL, 0, firstVertex, firstInstance);\n"
+    "   @EMIT_VS_PARAMS@(cmd, NULL, 0, firstVertex, firstInstance);\n"
     "\n"
     "   tu6_draw_common<CHIP>(cmd, cs, false, vertexCount);\n",
     "A850 vkCmdDraw as indirect",
 )
-replace(
-    CMD,
-    "   tu6_emit_vs_params(cmd, NULL, 0, vertexOffset, firstInstance);\n"
+replace_cmd(
+    "   @EMIT_VS_PARAMS@(cmd, NULL, 0, vertexOffset, firstInstance);\n"
     "\n"
     "   tu6_draw_common<CHIP>(cmd, cs, true, indexCount);\n",
     "   if (CHIP == A8XX && tu_a850_draw_as_indirect(cmd)) {\n"
@@ -380,16 +387,15 @@ replace(
     "      return;\n"
     "   }\n"
     "\n"
-    "   tu6_emit_vs_params(cmd, NULL, 0, vertexOffset, firstInstance);\n"
+    "   @EMIT_VS_PARAMS@(cmd, NULL, 0, vertexOffset, firstInstance);\n"
     "\n"
     "   tu6_draw_common<CHIP>(cmd, cs, true, indexCount);\n",
     "A850 vkCmdDrawIndexed as indirect",
 )
-replace(
-    CMD,
+replace_cmd(
     "   uint32_t i = 0;\n"
     "   vk_foreach_multi_draw(draw, i, pVertexInfo, drawCount, stride) {\n"
-    "      tu6_emit_vs_params(cmd, NULL, i, draw->firstVertex, firstInstance);\n",
+    "      @EMIT_VS_PARAMS@(cmd, NULL, i, draw->firstVertex, firstInstance);\n",
     "   if (CHIP == A8XX && tu_a850_draw_as_indirect(cmd)) {\n"
     "      uint64_t iova;\n"
     "      uint32_t *a = tu_a850_alloc_draw_args(cmd, drawCount * 2, &iova);\n"
@@ -406,11 +412,10 @@ replace(
     "\n"
     "   uint32_t i = 0;\n"
     "   vk_foreach_multi_draw(draw, i, pVertexInfo, drawCount, stride) {\n"
-    "      tu6_emit_vs_params(cmd, NULL, i, draw->firstVertex, firstInstance);\n",
+    "      @EMIT_VS_PARAMS@(cmd, NULL, i, draw->firstVertex, firstInstance);\n",
     "A850 vkCmdDrawMultiEXT as one indirect",
 )
-replace(
-    CMD,
+replace_cmd(
     "   uint32_t i = 0;\n"
     "   vk_foreach_multi_draw_indexed(draw, i, pIndexInfo, drawCount, stride) {\n"
     "      int32_t vertexOffset = pVertexOffset ? *pVertexOffset : draw->vertexOffset;\n",
