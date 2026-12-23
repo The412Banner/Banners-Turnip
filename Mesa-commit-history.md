@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261223-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261223-r3) | 2026-12-23 | [`874418e`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/874418e5f76675444b6d3c9ef3fce68019c8a9fb) | Revert "ci: unscheduled Vmware farm disable" | Vulkan 1.4.370 |
 | [v27.0.0-20261223-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261223-r2) | 2026-12-22 | [`0db4b3b`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/0db4b3b3d66574bfe6e977f440b9d7c4c84e541e) | etnaviv: Flush the TS cache in the texture barrier | Vulkan 1.4.370 |
 | [v27.0.0-20261223](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261223) | 2026-12-22 | [`0db4b3b`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/0db4b3b3d66574bfe6e977f440b9d7c4c84e541e) | etnaviv: Flush the TS cache in the texture barrier | Vulkan 1.4.370 |
 | [v27.0.0-20261222-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261222-r4) | 2026-12-22 | [`7f2a03c`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/7f2a03c1b5e7a8bc1105d189f12743e265f60ac1) | tu: Preserve VS state invalidation when uploading indirect driver_params UBO | Vulkan 1.4.370 |
