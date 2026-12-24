@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261224](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261224) | 2026-12-23 | [`3060a45`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3060a4563800e4cd21adb3abe188addff31322e7) | glx/apple: Lock CATransaction while reading surface layers | Vulkan 1.4.370 |
 | [v27.0.0-20261223-r5](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261223-r5) | 2026-12-23 | [`f725b21`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/f725b21c8d5c0e3498ff119969902a69f859c844) | iris: fix autostrip_state initialization and setting | Vulkan 1.4.370 |
 | [v27.0.0-20261223-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261223-r4) | 2026-12-23 | [`29e53ee`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/29e53eee1b206b16b9edf5df9f124bee6e152f97) | nvk: Invalidate instruction cache in case the shader heap is dirty | Vulkan 1.4.370 |
 | [v27.0.0-20261223-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261223-r3) | 2026-12-23 | [`874418e`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/874418e5f76675444b6d3c9ef3fce68019c8a9fb) | Revert "ci: unscheduled Vmware farm disable" | Vulkan 1.4.370 |
