@@ -133,12 +133,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.370 |
-| **Commit** | [`3060a45`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3060a4563800e4cd21adb3abe188addff31322e7) |
-| **Commit date** | 2026-12-23 |
-| **Commit title** | glx/apple: Lock CATransaction while reading surface layers |
+| **Commit** | [`bac9247`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/bac924725e3748bd6a2ccdcbc7234f2df29717fa) |
+| **Commit date** | 2026-12-24 |
+| **Commit title** | radv: invalidate L2 after writing the GFX12 streamout counters |
 | **Build date** | 20261224 |
 | **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
-| **Release** | [v27.0.0-20261224](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261224) |
+| **Release** | [v27.0.0-20261224-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261224-r2) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -148,10 +148,10 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261224-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261224-r2) | 2026-12-24 | [`bac9247`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/bac924725e3748bd6a2ccdcbc7234f2df29717fa) | radv: invalidate L2 after writing the GFX12 streamout counters | Vulkan 1.4.370 |
 | [v27.0.0-20261224](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261224) | 2026-12-24 | [`3060a45`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3060a4563800e4cd21adb3abe188addff31322e7) | glx/apple: Lock CATransaction while reading surface layers | Vulkan 1.4.370 |
 | [v27.0.0-20261223-r5](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261223-r5) | 2026-12-23 | [`f725b21`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/f725b21c8d5c0e3498ff119969902a69f859c844) | iris: fix autostrip_state initialization and setting | Vulkan 1.4.370 |
 | [v27.0.0-20261223-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261223-r4) | 2026-12-23 | [`29e53ee`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/29e53eee1b206b16b9edf5df9f124bee6e152f97) | nvk: Invalidate instruction cache in case the shader heap is dirty | Vulkan 1.4.370 |
-| [v27.0.0-20261223-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261223-r3) | 2026-12-23 | [`874418e`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/874418e5f76675444b6d3c9ef3fce68019c8a9fb) | Revert "ci: unscheduled Vmware farm disable" | Vulkan 1.4.370 |
 <!-- RECENT_BUILDS_END -->
 
 ---
