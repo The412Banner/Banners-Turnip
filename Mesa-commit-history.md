@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261225](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261225) | 2026-12-24 | [`14add24`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/14add24d6bee5c73feec77925fec4059091baf05) | glx/apple: Hide a window surface when its last context releases it | Vulkan 1.4.370 |
 | [v27.0.0-20261224-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261224-r4) | 2026-12-24 | [`e99b71e`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/e99b71e85bcc7d11cc5c3241160febd35662f983) | anv: Disable overdispatch by default for systolic compute shaders | Vulkan 1.4.370 |
 | [v27.0.0-20261224-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261224-r3) | 2026-12-24 | [`3782594`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/378259423449d7b45f335ae4c6b4b7d10ba61549) | v3d: enable sample rate shading on V3D 7.1.10 | Vulkan 1.4.370 |
 | [v27.0.0-20261224-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261224-r2) | 2026-12-24 | [`bac9247`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/bac924725e3748bd6a2ccdcbc7234f2df29717fa) | radv: invalidate L2 after writing the GFX12 streamout counters | Vulkan 1.4.370 |
