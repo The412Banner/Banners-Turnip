@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261227](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261227) | 2026-12-27 | [`c2d46a5`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/c2d46a57663d350251897cd992104dee64c81ff7) | anv: Only update LogicOpFunction when logic ops are enabled | Vulkan 1.4.370 |
 | [v27.0.0-20261226-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261226-r2) | 2026-12-26 | [`b523374`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/b5233740dc5665fc725a2839f89a6ff3cae930b2) | apple: Split the Apple platform code by dependency | Vulkan 1.4.370 |
 | [v27.0.0-20261226](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261226) | 2026-12-26 | [`83f308a`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/83f308a58e9c16c5730690944be77f639149bb1d) | anv: Re-enable page faults by default | Vulkan 1.4.370 |
 | [v27.0.0-20261225-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261225-r3) | 2026-12-25 | [`31ffcd5`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/31ffcd5c6056fe6c07d7fca86ecef1ba7fc49183) | mr-label-maker: Delete gfxstream | Vulkan 1.4.370 |
