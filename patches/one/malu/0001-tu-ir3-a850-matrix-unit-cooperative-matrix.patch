@@ -2,14 +2,12 @@ diff --git a/src/compiler/nir/nir_divergence_analysis.c b/src/compiler/nir/nir_d
 index edca0a6a..7cb1fe14 100644
 --- a/src/compiler/nir/nir_divergence_analysis.c
 +++ b/src/compiler/nir/nir_divergence_analysis.c
-@@ -1164,6 +1164,7 @@ visit_intrinsic(nir_intrinsic_instr *instr, struct divergence_state *state)
+@@ -1164,4 +1164,5 @@ visit_intrinsic(nir_intrinsic_instr *instr, struct divergence_state *state)
     case nir_intrinsic_cmat_extract:
     case nir_intrinsic_cmat_muladd_amd:
     case nir_intrinsic_cmat_muladd_pan:
 +   case nir_intrinsic_cmat_muladd_ir3:
     case nir_intrinsic_dpas_intel:
-    case nir_intrinsic_convert_cmat_intel:
-    case nir_intrinsic_load_coverage_mask_intel:
 diff --git a/src/compiler/nir/nir_intrinsics.py b/src/compiler/nir/nir_intrinsics.py
 index a4f05279..66b4c8ac 100644
 --- a/src/compiler/nir/nir_intrinsics.py

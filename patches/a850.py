@@ -10,6 +10,7 @@ and the A8xx driver (EXTRA_SCRIPT). Run from the Mesa tree.
     maxjivi05 #49; their tu/0004 indirect-draw workaround is not applied)
   - draw index / base vertex / base instance from VS input registers, as the Qualcomm driver
     (one/a850_draw_param_sysvals.py)
+  - sample positions (rgetpos) through half registers (one/a850_sample_pos_half.py)
 
 Every step must change the tree or find its change already there; anything else stops the build.
 """
@@ -129,12 +130,13 @@ def run(path, label):
 
 
 def apply_fixes():
-    """cat4 workaround, DD-Turnip A850 fixes, then the draw-parameter fix (all keyed on the chip
-    ID at run time)."""
+    """cat4 workaround, DD-Turnip A850 fixes, then the draw-parameter and sample-position fixes (all
+    keyed on the chip ID at run time)."""
     run(DD / "scripts/apply_a8xx_cat4_rpt.py", "scripts/apply_a8xx_cat4_rpt.py")
     for rel in DD_A850:
         run(DD / rel, rel)
     run(ONE / "a850_draw_param_sysvals.py", "a850_draw_param_sysvals.py")
+    run(ONE / "a850_sample_pos_half.py", "a850_sample_pos_half.py")
 
 
 def main():
