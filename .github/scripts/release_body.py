@@ -441,6 +441,12 @@ def main():
         "registers (register 0xa00a with VFD_CNTL_6 bit 1, DST_OFF 0), direct draws that read them go out as "
         "one-draw indirect packets, multi-draws use the Qualcomm multi-draw opcodes 0x9 / 0xa. Same speed as "
         "before (Cyberpunk 2077 benchmark -1 %, within run-to-run noise).",
+        "  - **Black characters with MSAA fixed** (" + link("patches/one/a850_sample_pos_half.py")
+        + ", Banners-Turnip): the A850 returns the position of an MSAA sample (`rgetpos`, used by "
+        "interpolateAtSample and gl_SamplePosition) in 16-bit registers. Turnip expected 32-bit ones, so the position "
+        "never arrived and another register was overwritten; in Control (macOS version, 4x MSAA) skin and clothes were "
+        "black. Now the same picture as with the Qualcomm driver, at the same speed. Vulkan CTS multisample "
+        "interpolation and shader built-ins: 12 failures before, 0 now.",
         "  - **Own device entry:** no longer a copy of the A840 entry; every value has its source next to it "
         "(KGSL on the phone, the Qualcomm driver's recordings and limits, measurements, Mesa MR 45384 where those "
         "give no answer), incl. the register values the Qualcomm driver writes on the A850 (PC_UNKNOWN_980B "
