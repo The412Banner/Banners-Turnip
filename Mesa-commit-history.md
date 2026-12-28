@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261228](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261228) | 2026-12-27 | [`dd5574c`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/dd5574cdd7788214e386b100aff669afe0bd6594) | anv: Advertise VK_EXT_cooperative_matrix_maintenance1 | Vulkan 1.4.370 |
 | [v27.0.0-20261227-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261227-r3) | 2026-12-27 | [`6bdce2d`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/6bdce2d3e53f35b3bed209688bffe83c0757b272) | tu: reserve heap budget before allocating BO | Vulkan 1.4.370 |
 | [v27.0.0-20261227-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261227-r2) | 2026-12-27 | [`41c6f6e`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/41c6f6ecd3991da0cbad71a7ef5e29d01357e224) | r300: fix few clang-format warnigns | Vulkan 1.4.370 |
 | [v27.0.0-20261227](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261227) | 2026-12-27 | [`c2d46a5`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/c2d46a57663d350251897cd992104dee64c81ff7) | anv: Only update LogicOpFunction when logic ops are enabled | Vulkan 1.4.370 |
