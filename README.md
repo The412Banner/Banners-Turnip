@@ -138,7 +138,7 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | **Commit title** | zink: Fall back to absolute path for Vulkan loader on macOS |
 | **Build date** | 20261228 |
 | **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
-| **Release** | [v27.0.0-20261228-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261228-r2) |
+| **Release** | [v27.0.0-20261228-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261228-r3) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -148,7 +148,7 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
-| [v27.0.0-20261228-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261228-r2) | 2026-12-28 | [`c2ebefc`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/c2ebefca4442424139ee59c81d806b2be3d48db9) | zink: Fall back to absolute path for Vulkan loader on macOS | Vulkan 1.4.370 |
+| [v27.0.0-20261228-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261228-r3) | 2026-12-28 | [`c2ebefc`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/c2ebefca4442424139ee59c81d806b2be3d48db9) | zink: Fall back to absolute path for Vulkan loader on macOS | Vulkan 1.4.370 |
 | [v27.0.0-20261228](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261228) | 2026-12-28 | [`dd5574c`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/dd5574cdd7788214e386b100aff669afe0bd6594) | anv: Advertise VK_EXT_cooperative_matrix_maintenance1 | Vulkan 1.4.370 |
 | [v27.0.0-20261227-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261227-r3) | 2026-12-27 | [`6bdce2d`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/6bdce2d3e53f35b3bed209688bffe83c0757b272) | tu: reserve heap budget before allocating BO | Vulkan 1.4.370 |
 | [v27.0.0-20261227-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261227-r2) | 2026-12-27 | [`41c6f6e`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/41c6f6ecd3991da0cbad71a7ef5e29d01357e224) | r300: fix few clang-format warnigns | Vulkan 1.4.370 |
