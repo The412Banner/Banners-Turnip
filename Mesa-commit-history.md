@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261229-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261229-r2) | 2026-12-28 | [`2543f83`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/2543f83fc71706be511672d19764307768c3fc19) | crocus: don't read pipe_surface templates as crocus_surface in clears | Vulkan 1.4.370 |
 | [v27.0.0-20261229](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261229) | 2026-12-28 | [`44a9ebb`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/44a9ebbe9aaeace0453740a28a2db275d8d0604d) | freedreno/registers: Add MEMSIZEPERITEM max size comment | Vulkan 1.4.370 |
 | [v27.0.0-20261228-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261228-r4) | 2026-12-28 | [`8e3d04e`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/8e3d04e2f43534626f4da7ebb71e363e4bc3071c) | anv/drirc: use anv_force_nan_preserve_min_max for DOOM: The Dark Ages | Vulkan 1.4.370 |
 | [v27.0.0-20261228-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261228-r3) | 2026-12-27 | [`c2ebefc`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/c2ebefca4442424139ee59c81d806b2be3d48db9) | zink: Fall back to absolute path for Vulkan loader on macOS | Vulkan 1.4.370 |

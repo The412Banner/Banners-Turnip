@@ -133,12 +133,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.370 |
-| **Commit** | [`44a9ebb`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/44a9ebbe9aaeace0453740a28a2db275d8d0604d) |
+| **Commit** | [`2543f83`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/2543f83fc71706be511672d19764307768c3fc19) |
 | **Commit date** | 2026-12-28 |
-| **Commit title** | freedreno/registers: Add MEMSIZEPERITEM max size comment |
+| **Commit title** | crocus: don't read pipe_surface templates as crocus_surface in clears |
 | **Build date** | 20261229 |
 | **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
-| **Release** | [v27.0.0-20261229](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261229) |
+| **Release** | [v27.0.0-20261229-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261229-r2) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -148,9 +148,9 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261229-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261229-r2) | 2026-12-29 | [`2543f83`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/2543f83fc71706be511672d19764307768c3fc19) | crocus: don't read pipe_surface templates as crocus_surface in clears | Vulkan 1.4.370 |
 | [v27.0.0-20261229](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261229) | 2026-12-29 | [`44a9ebb`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/44a9ebbe9aaeace0453740a28a2db275d8d0604d) | freedreno/registers: Add MEMSIZEPERITEM max size comment | Vulkan 1.4.370 |
 | [v27.0.0-20261228-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261228-r4) | 2026-12-28 | [`8e3d04e`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/8e3d04e2f43534626f4da7ebb71e363e4bc3071c) | anv/drirc: use anv_force_nan_preserve_min_max for DOOM: The Dark Ages | Vulkan 1.4.370 |
-| [v27.0.0-20261228-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261228-r3) | 2026-12-28 | [`c2ebefc`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/c2ebefca4442424139ee59c81d806b2be3d48db9) | zink: Fall back to absolute path for Vulkan loader on macOS | Vulkan 1.4.370 |
 <!-- RECENT_BUILDS_END -->
 
 ---
