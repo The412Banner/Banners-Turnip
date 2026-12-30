@@ -96,6 +96,48 @@ def without_null_guard():
         print("  Mesa's own check for empty sets: left to tu/0004")
 
 
+def descriptor_heap():
+    """dd/tu/0007, with the checks Mesa added next to it on 2026-12-30 (9ca6252b, f5f62247, 989328d5) set aside
+    while it is applied and put back afterwards, together with what 0007 has to give back in those cases."""
+    V = Path("src/freedreno/vulkan")
+    pipe, shader = V / "tu_pipeline.cc", V / "tu_shader.cc"
+    call = "                                        stage_info, &key, MESA_SHADER_COMPUTE);\n"
+    check = "      if (!nir) {\n         result = VK_ERROR_OUT_OF_HOST_MEMORY;\n         goto fail;\n      }\n"
+    freed = "         ralloc_free(nir_out[stage]);\n"
+    null = "         nir_out[stage] = NULL;\n"
+    p, s = pipe.read_text(), shader.read_text()
+    has_check, has_null = p.count(call + check) == 1, s.count(freed + null) == 1
+    if has_check:
+        pipe.write_text(p.replace(call + check, call))
+    if has_null:
+        shader.write_text(s.replace(freed + null, freed))
+
+    run_patch("tu/0007-tu-ext-descriptor-heap.patch")
+
+    def back(path, old, new):
+        t = path.read_text()
+        if t.count(old) != 1:
+            die(f"{path}: Mesa's check could not be put back")
+        path.write_text(t.replace(old, new))
+
+    if has_check:
+        call = "stage_info, &key, &embedded_samplers,\n                                        MESA_SHADER_COMPUTE);\n"
+        back(pipe, call, call + check.replace("         result =", "         vk_sampler_state_array_finish(&embedded_samplers);\n         result ="))
+    if has_null:
+        back(shader, freed, freed + null)
+    # The new way out of tu_shader_create() ends a shader without tu_shader_destroy().
+    end = "         const_cast<struct ir3_shader_variant *>(shader->safe_const_variant));\n   }\n   vk_pipeline_cache_object_finish(&shader->base);\n"
+    if shader.read_text().count(end) == 1:
+        put = """   for (unsigned i = 0; i < shader->embedded_sampler_count; i++) {
+      if (shader->embedded_samplers[i])
+         tu_embedded_sampler_heap_put(dev, shader->embedded_samplers[i]);
+   }
+"""
+        back(shader, end, end.replace("   vk_pipeline", put + "   vk_pipeline"))
+    if has_check or has_null:
+        print("  tu/0007: Mesa's new checks kept")
+
+
 def run_script(rel):
     r = subprocess.run([sys.executable, str(DD / rel)], capture_output=True, text=True)
     for line in (r.stdout + r.stderr).strip().splitlines():
@@ -192,8 +234,8 @@ def dd_v160(kind):
         run_patch(rel)
     if kind in ("android", "linux"):
         run_script("scripts/linux_gralloc_exports.py")
-    for rel in ("tu/0007-tu-ext-descriptor-heap.patch",
-                "tu/0008-tu-64byte-ssbo-only-with-descriptor-heap.patch",
+    descriptor_heap()
+    for rel in ("tu/0008-tu-64byte-ssbo-only-with-descriptor-heap.patch",
                 "linux/0009-tu-mesh-setup-embedded-samplers.patch"):
         run_patch(rel)
     if kind == "linux":
