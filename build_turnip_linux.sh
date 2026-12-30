@@ -338,7 +338,7 @@ EOF
 		--prefix /usr \
 		--libdir lib \
 		--buildtype "$buildtype" \
-		-Dtu-build-id=e356b224137a06a9a00d69872b75d8dd9e40bb4d \
+		-Dtu-build-id=970b0a3929b112e79527c9c2f79e7cd33ef80639 \
 		-Dvulkan-drivers=freedreno \
 		-Dfreedreno-kmds=msm,kgsl \
 		-Dgallium-drivers= \
