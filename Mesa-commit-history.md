@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261230-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261230-r4) | 2026-12-30 | [`071bde9`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/071bde969502223dbdeefc6f9da3105bc99cfdf7) | anv: Update topology when the patch control points change | Vulkan 1.4.370 |
 | [v27.0.0-20261230-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261230-r3) | 2026-12-30 | [`466b755`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/466b755bf3dfa5470c7de5b6abd4579567d7ff31) | freedreno: Reject texture allocations >4GB | Vulkan 1.4.370 |
 | [v27.0.0-20261230-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261230-r2) | 2026-12-30 | [`11acc2d`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/11acc2d99cef114895f1bdf1727a84bfa4de043d) | ir3/analyze_ubo_ranges: take global BASE into account | Vulkan 1.4.370 |
 | [v27.0.0-20261230](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261230) | 2026-12-29 | [`3fd4d5d`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3fd4d5d5afb34225519800c228ab459b39d06d32) | radv: queue the waits before applying sparse binds | Vulkan 1.4.370 |
