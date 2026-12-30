@@ -61,9 +61,9 @@ replace(
     '      if (s->info.derivative_group == DERIVATIVE_GROUP_LINEAR)\n'
     '         shader->cs.force_linear_dispatch = true;\n'
     '\n'
-    '      if (compiler->dev_id->chip_id == UINT64_C(0x44051431) &&\n'
+    '      if (compiler->gen >= 8 &&\n'
     '          s->info.derivative_group == DERIVATIVE_GROUP_NONE &&\n'
     '          ir3_nir_cs_reads_fiber_order(s))\n'
     '         shader->cs.force_linear_dispatch = true;\n',
-    'A850 linear compute dispatch for subgroup order',
+    'A8xx linear compute dispatch for subgroup order',
 )

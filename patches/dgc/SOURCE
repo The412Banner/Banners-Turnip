@@ -1,32 +1,25 @@
-patches/dgc - CONTROL Resonant (D3D12 ExecuteIndirect) fixes for the A8xx and Banners-AIO drivers
-=================================================================================================
+patches/dgc - VK_EXT_device_generated_commands for Halo Infinite, only in Banners-AIO for Linux
+============================================================================================
 
-Run from the Mesa tree, after the rest of the A8xx / AIO recipe, in this order:
+D3D12's ExecuteIndirect can change root constants from one job to the next. vkd3d-proton needs
+VK_EXT_device_generated_commands for that and drops the changes without it. Halo Infinite then ran a
+particle job with wrong numbers that never ended (chip hang when a map had loaded).
 
-  dgc_mr46204.py    VK_EXT_device_generated_commands on A7XX+ (mr46204.patch)
+Run by build_turnip_linux.sh (OPTIONAL_SCRIPT), after the rest of the AIO recipe:
+
+  dgc_mr46204.py      the extension on A7XX+ (mr46204.patch)
   kgsl_bind_retry.py  KGSL sparse bind retried in 256-range parts after ENOMEM
-  kgsl_ib_cache.py  A8XX command stream storage reuse (256 MiB cache of retired aliased IB storage)
+  kgsl_preempt.py     other apps interrupt the game only between its submissions
 
-Who sees what
-- DGC and the IB storage cache are only on for the games in _dgc_common.GAMES (driconf option
-  tu_banners_dgc in 00-turnip-defaults.conf, matched by executable and by Vulkan application name),
-  or when the environment variable tu_banners_dgc=true is set. Other games do not get the extension.
-  Note: Mesa MR 46204 also restructures shared draw/dispatch state code (driver params, push
-  constants, inline UBOs, stencil/LRZ state) so DGC can reuse it; that code runs for every game.
-- The bind retry only runs after a sparse bind already failed with ENOMEM (before, the device was lost).
+- The extension and the preemption style are only on for the games in _dgc_common.GAMES (driconf option
+  tu_banners_dgc), or with the environment variable tu_banners_dgc=true.
+- Mesa MR 46204 also restructures state code that every game uses (driver params, push constants,
+  inline UBOs, stencil/LRZ state). That is why it is only in the Linux build.
+- The bind retry only runs after a bind already failed with ENOMEM.
+- Each script is all or nothing: where Mesa moved on it leaves the tree as it was, warns, and the
+  driver is built without it.
 
-Fail-safe
-- Each script is all or nothing. If Mesa moved and a script no longer fits, it leaves the tree
-  untouched, prints a GitHub "::warning::" and the driver builds without that fix.
-- Each script steps aside once Mesa has its own version (dgc_mr46204.py: tu_device_generated_commands.cc).
-
-Credits
-- Mesa MR 46204 "tu: Implement VK_EXT_device_generated_commands on A7XX+" - Danil
-  (https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46204), MIT. It continues Connor Abbott's
-  MR 31388. Rebased onto our trees by hand (see the dgc_mr46204.py docstring).
-- IB storage cache idea: Mesa issue 16460 by Hugo223 (A840, D3D12 under Winlator: IB alias plus a
-  bounded retired-storage cache took Assassin's Creed Mirage from ~16 faults per 90 s to 0). Our own code.
-- Found and tested on the AYN Odin 3 Portal (Adreno 830) with CONTROL Resonant in Bannerlator,
-  2026-12-10: world draws, 15 minutes without a GPU fault.
-
-Remove when Mesa has DGC on Turnip (MR 46204 merged) and fixes the A8xx CP faults upstream.
+mr46204.patch is Mesa MR 46204 "tu: Implement VK_EXT_device_generated_commands on A7XX+" by Danil
+(https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46204, MIT), which continues Connor Abbott's
+MR 31388, fitted by hand to our AIO tree on Mesa 2f8478ce (2026-12-30).
+Remove it when Mesa has DGC on Turnip.

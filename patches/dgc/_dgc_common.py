@@ -14,7 +14,6 @@ CONF = Path("src/freedreno/vulkan/00-turnip-defaults.conf")
 
 # Games that get the option (driconf, by executable and by VkApplicationInfo name).
 GAMES = [
-    ("CONTROL Resonant", "CONTROLResonant.exe"),
     ("Halo Infinite", "HaloInfinite.exe"),
 ]
 
@@ -52,8 +51,7 @@ def option_edits():
             return None
         d = d.replace(anchor, anchor +
                       f'        B("{OPTION}", False,\n'
-                      '          "Banners-Turnip: VK_EXT_device_generated_commands (Mesa MR 46204) and A8xx command '
-                      'stream storage reuse, for games that need them",\n'
+                      '          "Banners-Turnip: VK_EXT_device_generated_commands (Mesa MR 46204) for games that need it",\n'
                       f'          c_name="{C_NAME}"),\n\n', 1)
     if f'name="{OPTION}"' not in c:
         end = "    </device>\n</driconf>"

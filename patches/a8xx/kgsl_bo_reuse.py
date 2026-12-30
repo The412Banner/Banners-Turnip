@@ -32,7 +32,7 @@ if "kgsl_reuse_take" in c:
 
 def edit(text, old, new, what):
     if text.count(old) != 1:
-        print(f"::warning::{NAME}: {what}: Mesa changed ({text.count(old)} matches), left out")
+        print(f"::warning::{NAME}: {what}: Mesa changed ({text.count(old)} matches), left out, nothing to do")
         sys.exit(0)
     return text.replace(old, new, 1)
 

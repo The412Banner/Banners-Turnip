@@ -25,6 +25,7 @@
 #   META_DESC        the Android leg's description for this driver ("" = standard)
 #   EXTRA_PATCH      patch series, as build_turnip.sh
 #   EXTRA_SCRIPT     colon-separated Python scripts, as build_turnip.sh
+#   OPTIONAL_SCRIPT  the same, for changes the driver can do without (each says so when it no longer fits)
 #   VARIANT          label for logs and the build report
 #   KEEP_SYMBOLS     1 = optimised build with debug info, not stripped (a driver gdb can name
 #                    functions in; for tracking a crash, never for a release)
@@ -242,6 +243,7 @@ PY
 apply_recipe(){
 	cd "$mesa"
 	patch_fuzz_hunks=0
+	local scripts s
 	if [ -n "$EXTRA_PATCH" ]; then
 		[ -f "$repo/$EXTRA_PATCH" ] || die "EXTRA_PATCH $EXTRA_PATCH does not exist"
 		log "applying $EXTRA_PATCH (patch -p1 -N --fuzz=4, as build_turnip.sh; any reject fails)"
@@ -258,7 +260,7 @@ apply_recipe(){
 		|| die "freedreno_devices.py does not parse after the patch series"
 
 	if [ -n "$EXTRA_SCRIPT" ]; then
-		local scripts s before after out
+		local before after out
 		IFS=':' read -ra scripts <<< "$EXTRA_SCRIPT"
 		for s in "${scripts[@]}"; do
 			[ -f "$repo/$s" ] || die "EXTRA_SCRIPT $s does not exist"
@@ -276,6 +278,15 @@ apply_recipe(){
 		done
 		python3 -c "compile(open('src/freedreno/common/freedreno_devices.py').read(),'f','exec')" \
 			|| die "freedreno_devices.py does not parse after the scripts"
+	fi
+
+	# Where Mesa has moved on, one of these leaves the tree as it was and says so; the driver is built without it.
+	if [ -n "$OPTIONAL_SCRIPT" ]; then
+		IFS=':' read -ra scripts <<< "$OPTIONAL_SCRIPT"
+		for s in "${scripts[@]}"; do
+			log "running $s (optional)"
+			python3 "$repo/$s" 2>&1 | sed 's/^/    /'
+		done
 	fi
 
 	echo "[linux ${VARIANT}] recipe changes on top of the Linux patches:"

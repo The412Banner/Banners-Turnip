@@ -6,7 +6,7 @@ Mesa MR 46204 "tu: Implement VK_EXT_device_generated_commands on A7XX+" by Danil
 of D3D12 ExecuteIndirect command signatures, so GPU-driven renderers draw with the wrong data
 (CONTROL Resonant: menus show, the world does not). Licence: MIT (Mesa).
 
-mr46204.patch = the MR rebased onto our A8xx/AIO trees (six hunks resolved by hand: cmd->state.program
+mr46204.patch = the MR rebased onto our A8xx/AIO trees (hunks resolved by hand: cmd->state.program
 is a pointer, tu_flush_for_access takes the device, draw_wfm declared before use, the mesh-series
 tu_draw_initiator keeps tu_primitive_topology(), the A850 indirect path calls tu_vs_params_offset).
 Task/mesh are listed as DGC stages when mesh shaders are exposed, because vkd3d-proton only enables
