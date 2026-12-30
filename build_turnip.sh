@@ -233,7 +233,8 @@ EOF
   "vendor": "Mesa",
   "driverVersion": "${_driver_version}",
   "minApi": 28,
-  "libraryName": "libvulkan_freedreno.so"
+  "libraryName": "libvulkan_freedreno.so",
+  "shaderId": "${_shader_id}"
 }
 EOF
 	zip -q "/tmp/${_zip_name}" libvulkan_freedreno.so meta.json
