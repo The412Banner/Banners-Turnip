@@ -352,6 +352,13 @@ EOF
 		-Dxmlconfig=disabled \
 		|| { echo "== meson log =="; tail -80 build-linux/meson-logs/meson-log.txt 2>/dev/null; die "meson setup failed"; }
 	ninja -C build-linux src/freedreno/vulkan/libvulkan_freedreno.so || die "build failed"
+	# Its shaders stay valid for later builds with the same shader code (.github/scripts/shader_id.py), as in build_turnip.sh.
+	local shader_id
+	shader_id=$(python3 "$repo/.github/scripts/shader_id.py" build-linux . aarch64-linux-gnu-objcopy "$workdir/shader-id.txt")
+	[[ "$shader_id" =~ ^[0-9a-f]{40}$ ]] || die "no shader id"
+	echo "SHADER_ID $shader_id"
+	meson configure build-linux "-Dtu-build-id=$shader_id" || die "meson configure failed"
+	ninja -C build-linux src/freedreno/vulkan/libvulkan_freedreno.so || die "build failed"
 	[ -f build-linux/src/freedreno/vulkan/libvulkan_freedreno.so ] || die "libvulkan_freedreno.so was not built"
 }
 
