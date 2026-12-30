@@ -9,9 +9,9 @@ Run by build_turnip_linux.sh (OPTIONAL_SCRIPT), after the rest of the AIO recipe
 
   dgc_mr46204.py      the extension on A7XX+ (mr46204.patch)
   kgsl_bind_retry.py  KGSL sparse bind retried in 256-range parts after ENOMEM
-  kgsl_preempt.py     other apps interrupt the game only between its submissions
+  kgsl_preempt.py     other apps cannot interrupt the game inside a submission (CP_SCOPE_CNTL)
 
-- The extension and the preemption style are only on for the games in _dgc_common.GAMES (driconf option
+- The extension and this block are only on for the games in _dgc_common.GAMES (driconf option
   tu_banners_dgc), or with the environment variable tu_banners_dgc=true.
 - Mesa MR 46204 also restructures state code that every game uses (driver params, push constants,
   inline UBOs, stencil/LRZ state). That is why it is only in the Linux build.

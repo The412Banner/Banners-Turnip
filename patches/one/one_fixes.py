@@ -79,6 +79,23 @@ def run_patch(rel):
         die(f"{rel} does not apply: {r.stderr.strip()}")
 
 
+def without_null_guard():
+    """Mesa 102f3da1 (MR 47819) skips empty sets in the function dd/tu/0004 rewrites; 0004 skips them itself
+    (tu_pipeline_layout_has_set, slot_mask), and does not fit with those lines in between."""
+    p = Path("src/freedreno/vulkan/tu_cmd_buffer.cc")
+    s = p.read_text()
+    old = """      struct tu_descriptor_set_layout *set_layout = layout->set[idx].layout;
+
+      if (!set_layout)
+         continue;
+
+      descriptors_state->set_iova[idx] =
+"""
+    if s.count(old) == 1:
+        p.write_text(s.replace(old, old.replace("      if (!set_layout)\n         continue;\n\n", "")))
+        print("  Mesa's own check for empty sets: left to tu/0004")
+
+
 def run_script(rel):
     r = subprocess.run([sys.executable, str(DD / rel)], capture_output=True, text=True)
     for line in (r.stdout + r.stderr).strip().splitlines():
@@ -168,6 +185,7 @@ def dd_v160(kind):
     run_patch("tu/0002-tu-keep-retained-lto-nir-serialized.patch")
     if kind in ("linux", "wayland"):
         run_patch("linux/0008-tu-kgsl-allow-khr-display.patch")
+    without_null_guard()
     for rel in ("tu/0004-tu-map-pipeline-layout-sets-to-hardware-slots.patch",
                 "tu/0005-tu-a8xx-a2-alpha-precision.patch",
                 "tu/0006-tu-expose-device-local-only-memory-type.patch"):
