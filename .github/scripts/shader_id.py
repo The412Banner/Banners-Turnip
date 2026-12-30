@@ -21,10 +21,13 @@ HARMLESS_VK = re.compile(r"^(meson-generated_\.\._)?vk_(acceleration_structure|a
 # Of the large toolbox only what computes values or stores them.
 UTIL = re.compile(r"(blob|half_float|softfloat|double|fast_idiv|rounding|format|u_math|bitscan|float\w*|sha1|blake3|u_printf|lut|dxsc)", re.I)
 
+# Only the name of the driver and of the chip as other programs see them; the Mesa commit is in it.
+NAMES = {"freedreno_uuid.c.o"}
+
 def counts(path):
     d, name = str(path.parent) + "/", path.name.split("meson-generated_.._")[-1]
     top = re.sub(r"[^/]*\.p/$", "", d)
-    if HARMLESS_DIR.match(top): return False
+    if HARMLESS_DIR.match(top) or name in NAMES: return False
     if top.startswith("src/freedreno/vulkan/"): return not HARMLESS_TU.match(name)
     if top.startswith("src/vulkan/"): return not HARMLESS_VK.match(name)
     if top.startswith("src/util/"): return bool(UTIL.search(name))
