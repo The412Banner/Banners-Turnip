@@ -364,12 +364,15 @@ def main():
         "opcodes 0x9 / 0xa; fixes SV_InstanceID in DXVK / vkd3d-proton), no category-4 repeat (*misakayuuki*), "
         "and the Droid-Deck/Drivers A850 shader fixes (*DeadmanDog*, Droid-Deck/Drivers#42; *maxjivi05*, "
         "Droid-Deck/Drivers#49). Mesa has no A850 entry yet, so before this the A8xx driver did not know the A850.",
+        "patches/a8xx/kgsl_bo_reuse.py": ": the driver's own small buffers are used again instead of freed; DirectX 12 "
+        "games such as DEATHLOOP stopped with a chip hang within minutes (Mesa issue 16460).",
         "patches/one/malu.py": ": the Adreno 850 matrix unit, `VK_KHR_cooperative_matrix` (Banners-Turnip, as in "
         "Banners-AIO; see " + link("docs/A850_MATRIX_UNIT.md") + "). Only on the A850; for GPU AI work, games do not use it.",
     }
     a8_lines += [f"- {link(x)}{a8_script_notes.get(x, '')}" for x in a8_scripts]
     a8_lines.append("- **A830 / A831:** the Cyberpunk 2077 GPU hang is fixed in Mesa itself ([MR 47305](https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47305), "
                     "*Danylo Piliaiev*), so our earlier stand-in fix (*Artem Peshkov*) is no longer added.")
+    a8_lines.append("- **Order of compute lanes, buffers used again, shaders that stay valid:** as in Banners-AIO.")
     a8_lines += [
         "- **Max's WinNative series** (Max / MaxsTechReview, " + wnrepo + ", GPL-3.0), A8xx only: "
         + link(wn + "0001-tu-Emulate-VK_EXT_mesh_shader-with-compute.patch") + " mesh shaders emulated with compute and "
@@ -430,6 +433,14 @@ def main():
         "color mask as the Qualcomm driver (*adapted from " + vauzi + "*); extra chip IDs for the A829 and A845, "
         "and no category-4 repeat on the A845 / A850 (*misakayuuki*); GMEM off on the A810 and A829; the "
         "shuffle broadcast of " + link("patches/a8xx-dd/SOURCE") + ".",
+        "- **A8xx, order of compute lanes:** shaders that read which lanes are active get them in rows, as on AMD and "
+        "Nvidia chips (Halo Infinite marked the wrong points for its reflections and glowed). The change is "
+        "*DroidDeck*'s for the A850, now for every A8xx.",
+        "- **A8xx, small buffers of the driver are used again** (" + link("patches/a8xx/kgsl_bo_reuse.py") + "): DirectX 12 "
+        "games such as DEATHLOOP stopped with a chip hang within minutes (Mesa issue 16460).",
+        "- **Shaders stay valid** when a new driver makes them the same way (" + link(".github/scripts/shader_id.py") + "), so "
+        "games need not build them again after every update.",
+        "- **Linux zip only:** generated commands (Mesa MR 46204, *Danil*) for Halo Infinite, see " + link("patches/dgc/SOURCE") + ".",
         "- **A830 / A831:** the Cyberpunk 2077 GPU hang is fixed in Mesa itself ([MR 47305](https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47305), *Danylo Piliaiev*), "
         "so our earlier stand-in fix (*Artem Peshkov*) is no longer added.",
         "- **A850 (new in this build, tested on a REDMAGIC 12 Pro):**",
