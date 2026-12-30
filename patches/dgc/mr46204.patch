@@ -216,7 +216,7 @@ index 2f646c5..403f96b 100644
  #ifdef HAVE_PERFETTO
           tu_perfetto_log_bind_buffer(dev, buffer);
 diff --git a/src/freedreno/vulkan/tu_cmd_buffer.cc b/src/freedreno/vulkan/tu_cmd_buffer.cc
-index 6388a1f..6810792 100644
+index 6388a1f..c8d10a4 100644
 --- a/src/freedreno/vulkan/tu_cmd_buffer.cc
 +++ b/src/freedreno/vulkan/tu_cmd_buffer.cc
 @@ -368,15 +368,9 @@ tu_emit_vsc(struct tu_cmd_buffer *cmd, struct tu_cs *cs)
@@ -1190,7 +1190,7 @@ index 6388a1f..6810792 100644
 +    * load them like the other indirect draws do.
 +    */
 +   if (tu_vs_params_offset(cmd))
-+      tu6_emit_vs_params(cmd, &cmd->draw_cs, 0, 0, 0, 0, /* indirect = */ true);
++      tu6_emit_vs_params<CHIP>(cmd, &cmd->draw_cs, 0, 0, 0, 0, /* indirect = */ true);
 +}
 +TU_GENX(tu_prepare_generated_draw);
 +
