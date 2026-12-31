@@ -424,10 +424,9 @@ def main():
         "GPU stays visible with `VK_KHR_display` (*maxjivi05*, #53); on Linux opt-in acquire fences for DroidDeck's "
         "compositor (*Kurt Himebauch*, #48).",
         "- **A6xx / A7xx:** as Standard plus the above (incl. the A6xx D32S8 change, Mesa MR 46926).",
-        "- **A7xx, DirectX 12 Ultimate on request:** the environment variable `TU_A7XX_DX12U=1` turns on mesh shaders "
-        "and wave32 on an Adreno 7xx, for games that do not start without them, such as Final Fantasy VII Rebirth. Off "
-        "by default, because other DirectX 12 games can run slower with it. DroidDeck's and WinNative's mesh shader work "
-        "(*MaxsTechReview*).",
+        "- **A7xx, Final Fantasy VII Rebirth:** the game needs DirectX 12 Ultimate and crashed on an Adreno 7xx. For it, "
+        "mesh shaders and wave32 are on by themselves (*MaxsTechReview*'s work, as on A8xx). Other games can have "
+        "them with `TU_A7XX_DX12U=1`; they are off otherwise, because DirectX 12 games can run slower with them.",
         "- **A710 / A720 / A722 / A725 / A730:** early preamble and scalar predicates off (*DroidDeck*, " + ddrv + ").",
         "- **A722:** " + vauzi + "'s registers (*Vauzi-17*) and GMEM off (GMEM gives CCU write page faults on the "
         "A722 in every Turnip build).",

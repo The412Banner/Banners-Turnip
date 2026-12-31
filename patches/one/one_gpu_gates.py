@@ -15,9 +15,9 @@ each one into a check on the chip, so A6xx and A7xx keep what the standard drive
   3. winnative 0001 mesh shaders: exposed on chip >= 8 instead of >= 7, and the
      task/mesh required-subgroup stage bits only where mesh shaders are exposed.
      patches/common/SOURCE: on A7xx they steered DX12 games onto slower paths.
-     TU_A7XX_DX12U=1 in the environment shows them on A7xx, too, together with 4: for games
-     that need DirectX 12 Ultimate and create mesh pipelines whether they are there or not
-     (Final Fantasy VII Rebirth on an Adreno 725 crashed in vkCreateGraphicsPipelines).
+     For Final Fantasy VII Rebirth, or with TU_A7XX_DX12U=1 in the environment, A7xx shows them,
+     too, together with 4: the game creates mesh pipelines whether they are there or not and
+     crashed in vkCreateGraphicsPipelines on an Adreno 725. TU_A7XX_DX12U=0 is never.
   4. winnative 0002 half-wave subgroups: minSubgroupSize halved on chip >= 8 only
      (it also switched on for A7xx and A6xx gen4 through has_getfiberid), or as in 3.
   5. gen8 pipeline patch "FDM for A810,825,829,830": its A830 check was always true, so
@@ -89,12 +89,17 @@ edit(dev,
      "tu_has_mesh_shader(const struct tu_physical_device *device)\n"
      "{\n"
      "   return device->info->chip >= 7 &&\n",
-     "/* DirectX 12 Ultimate: A8xx always, A7xx with TU_A7XX_DX12U=1 (slower paths there). */\n"
+     "/* DirectX 12 Ultimate: A8xx always. A7xx, where it means slower paths, only for a game that makes\n"
+     " * mesh pipelines whether they are there or not, or with TU_A7XX_DX12U=1; =0 is never.\n"
+     " * vkd3d-proton gives the name of the program.\n"
+     " */\n"
      "static bool\n"
      "tu_has_dx12_ultimate(const struct tu_physical_device *device)\n"
      "{\n"
-     "   static const bool asked = debug_get_bool_option(\"TU_A7XX_DX12U\", false);\n"
-     "   return device->info->chip >= 8 || (asked && device->info->chip == 7);\n"
+     "   if (device->info->chip != 7)\n"
+     "      return device->info->chip >= 8;\n"
+     "   const char *name = device->instance->vk.app_info.app_name;\n"
+     "   return debug_get_bool_option(\"TU_A7XX_DX12U\", name && !strncasecmp(name, \"ff7rebirth\", 10));\n"
      "}\n"
      "\n"
      "static bool\n"
