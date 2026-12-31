@@ -58,7 +58,7 @@ index a9998073..d76a9f9d 100644
 +   struct kgsl_gpuobj_alloc alloc = {
 +      .size = bo->size,
 +      .flags = KGSL_MEMFLAGS_VBO | KGSL_MEMFLAGS_VBO_NO_MAP_ZERO |
-+               kgsl_align_flag(align),
++               KGSL_MEMFLAGS_FORCE_32BIT | kgsl_align_flag(align),
 +   };
 +
 +   if (safe_ioctl(fd, IOCTL_KGSL_GPUOBJ_ALLOC, &alloc)) {
