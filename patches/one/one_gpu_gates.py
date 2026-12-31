@@ -15,8 +15,11 @@ each one into a check on the chip, so A6xx and A7xx keep what the standard drive
   3. winnative 0001 mesh shaders: exposed on chip >= 8 instead of >= 7, and the
      task/mesh required-subgroup stage bits only where mesh shaders are exposed.
      patches/common/SOURCE: on A7xx they steered DX12 games onto slower paths.
+     TU_A7XX_DX12U=1 in the environment shows them on A7xx, too, together with 4: for games
+     that need DirectX 12 Ultimate and create mesh pipelines whether they are there or not
+     (Final Fantasy VII Rebirth on an Adreno 725 crashed in vkCreateGraphicsPipelines).
   4. winnative 0002 half-wave subgroups: minSubgroupSize halved on chip >= 8 only
-     (it also switched on for A7xx and A6xx gen4 through has_getfiberid).
+     (it also switched on for A7xx and A6xx gen4 through has_getfiberid), or as in 3.
   5. gen8 pipeline patch "FDM for A810,825,829,830": its A830 check was always true, so
      per-layer FDM and forced sample interpolation were off on every GPU; it now compares
      the two A830 chip IDs.
@@ -80,12 +83,24 @@ edit(dev,
      "      tu_env.debug |= TU_DEBUG_NO_CONCURRENT_BINNING;\n",
      "concurrent binning (gen8 nocb hack)")
 
-# 3. Mesh shaders on A8xx only.
+# 3. Mesh shaders on A8xx, and on A7xx where a game asks for them.
 edit(dev,
-     "   return device->info->chip >= 7 &&\n"
-     "          device->info->cs_shared_mem_size >= 32 * 1024;\n",
-     "   return device->info->chip >= 8 &&\n"
-     "          device->info->cs_shared_mem_size >= 32 * 1024;\n",
+     "static bool\n"
+     "tu_has_mesh_shader(const struct tu_physical_device *device)\n"
+     "{\n"
+     "   return device->info->chip >= 7 &&\n",
+     "/* DirectX 12 Ultimate: A8xx always, A7xx with TU_A7XX_DX12U=1 (slower paths there). */\n"
+     "static bool\n"
+     "tu_has_dx12_ultimate(const struct tu_physical_device *device)\n"
+     "{\n"
+     "   static const bool asked = debug_get_bool_option(\"TU_A7XX_DX12U\", false);\n"
+     "   return device->info->chip >= 8 || (asked && device->info->chip == 7);\n"
+     "}\n"
+     "\n"
+     "static bool\n"
+     "tu_has_mesh_shader(const struct tu_physical_device *device)\n"
+     "{\n"
+     "   return tu_has_dx12_ultimate(device) &&\n",
      "mesh shaders (winnative 0001)")
 edit(dev,
      "         : (VK_SHADER_STAGE_COMPUTE_BIT | VK_SHADER_STAGE_FRAGMENT_BIT |\n"
@@ -96,12 +111,12 @@ edit(dev,
      "                : 0));\n",
      "required-subgroup task/mesh stages (winnative 0001)")
 
-# 4. Half-wave subgroups on A8xx only.
+# 4. Half-wave subgroups in the same places.
 edit(dev,
      "   return device->info->threadsize_base /\n"
      "          (device->info->props.has_getfiberid ? 2 : 1);\n",
      "   return device->info->threadsize_base /\n"
-     "          (device->info->chip >= 8 && device->info->props.has_getfiberid ? 2 : 1);\n",
+     "          (tu_has_dx12_ultimate(device) && device->info->props.has_getfiberid ? 2 : 1);\n",
      "half-wave subgroups (winnative 0002)")
 
 # 5. gen8 "tu/pipeline: ... FDM for A810,825,829,830": its A830 check is

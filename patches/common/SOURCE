@@ -24,6 +24,9 @@ on for A7xx (0002 for A6xx gen4 too: has_getfiberid), where they can steer DX12 
 emulated paths (compute mesh + forced sysmem, half-wave subgroups); a user felt A7xx slower on
 r6/r7. The A6xx/A7xx drivers therefore carry no patches,
 and apply_common.sh fails if tu_mesh.cc reaches a non-A8xx driver.
+The AIO driver has them for A7xx behind TU_A7XX_DX12U=1 (one/one_gpu_gates.py, 3 and 4), for games
+that need DirectX 12 Ultimate: without mesh shaders vkd3d-proton gives such a pipeline no layout and
+the driver crashes on it (Final Fantasy VII Rebirth, Adreno 725).
 
 a8xx-winnative/0001-0006 (Max / MaxsTechReview, WinNative-Emu/Drivers linux/patches, GPL-3.0;
   0001-0005 2026-09-27/28, 0006 c71f600a 2026-09-29). Kept under Max's own names and numbers so
