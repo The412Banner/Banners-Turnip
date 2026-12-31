@@ -133,12 +133,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.370 |
-| **Commit** | [`071bde9`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/071bde969502223dbdeefc6f9da3105bc99cfdf7) |
+| **Commit** | [`58359c2`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/58359c2840f33668cfa6b007a87f7e31a9552930) |
 | **Commit date** | 2026-12-30 |
-| **Commit title** | anv: Update topology when the patch control points change |
-| **Build date** | 20261230 |
+| **Commit title** | ir3: Use cat.u32 with half sources for NIR's pack_*_2x16_split. |
+| **Build date** | 20261231 |
 | **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
-| **Release** | [v27.0.0-20261230-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261230-r4) |
+| **Release** | [v27.0.0-20261231](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261231) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -148,11 +148,11 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261231](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261231) | 2026-12-31 | [`58359c2`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/58359c2840f33668cfa6b007a87f7e31a9552930) | ir3: Use cat.u32 with half sources for NIR's pack_*_2x16_split. | Vulkan 1.4.370 |
 | [v27.0.0-20261230-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261230-r4) | 2026-12-30 | [`071bde9`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/071bde969502223dbdeefc6f9da3105bc99cfdf7) | anv: Update topology when the patch control points change | Vulkan 1.4.370 |
 | [v27.0.0-20261230-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261230-r3) | 2026-12-30 | [`466b755`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/466b755bf3dfa5470c7de5b6abd4579567d7ff31) | freedreno: Reject texture allocations >4GB | Vulkan 1.4.370 |
 | [v27.0.0-20261230-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261230-r2) | 2026-12-30 | [`11acc2d`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/11acc2d99cef114895f1bdf1727a84bfa4de043d) | ir3/analyze_ubo_ranges: take global BASE into account | Vulkan 1.4.370 |
 | [v27.0.0-20261230](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261230) | 2026-12-30 | [`3fd4d5d`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/3fd4d5d5afb34225519800c228ab459b39d06d32) | radv: queue the waits before applying sparse binds | Vulkan 1.4.370 |
-| [v27.0.0-20261229-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261229-r4) | 2026-12-29 | [`f31412a`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/f31412a27a9ffe69ea54b7d2c1c8a3651e1ab39d) | jay: scalarize bcsel after the final constant folding | Vulkan 1.4.370 |
 <!-- RECENT_BUILDS_END -->
 
 ---
