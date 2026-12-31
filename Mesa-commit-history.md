@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20261231-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261231-r4) | 2026-12-31 | [`44945d7`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/44945d704522ab12da29e6ab039c437337e2ee10) | aco: allow MI100 | Vulkan 1.4.370 |
 | [v27.0.0-20261231-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261231-r3) | 2026-12-31 | [`44945d7`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/44945d704522ab12da29e6ab039c437337e2ee10) | aco: allow MI100 | Vulkan 1.4.370 |
 | [v27.0.0-20261231-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261231-r2) | 2026-12-30 | [`995ba81`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/995ba814553dbc124d9f841f550d9ce210f865f5) | radv: only enable threaded submit when a queue needs it | Vulkan 1.4.370 |
 | [v27.0.0-20261231](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261231) | 2026-12-30 | [`58359c2`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/58359c2840f33668cfa6b007a87f7e31a9552930) | ir3: Use cat.u32 with half sources for NIR's pack_*_2x16_split. | Vulkan 1.4.370 |
