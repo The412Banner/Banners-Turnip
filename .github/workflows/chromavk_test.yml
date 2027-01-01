@@ -29,6 +29,7 @@ jobs:
           sudo apt-get install -y ninja-build patchelf unzip flex bison git perl python3-pip glslang-tools ccache curl zip patch
           pip3 install --break-system-packages meson==1.12.1 mako pyyaml packaging
       - name: Build
+        shell: bash
         run: bash -eo pipefail build_chromavk.sh 2>&1 | tee build.log
       - name: Errors
         if: failure()

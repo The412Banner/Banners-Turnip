@@ -53,10 +53,8 @@ prepare_workdir(){
 	fi
 
 	echo "Downloading android-ndk from google server..."
-	curl -sL https://dl.google.com/android/repository/"$ndkver"-linux.zip --output "$ndkver"-linux.zip &> /dev/null
-
-	echo "Extracting android-ndk..."
-	unzip -q "$ndkver"-linux.zip &> /dev/null
+	( curl -sfL https://dl.google.com/android/repository/"$ndkver"-linux.zip --output "$ndkver"-linux.zip && unzip -q "$ndkver"-linux.zip ) &
+	_ndk=$!
 
 	echo "Downloading mesa source..."
 	git clone $mesasrc --depth=1 -b main $srcfolder
@@ -67,6 +65,7 @@ prepare_workdir(){
 		git -C $srcfolder fetch --depth=1 origin "${MESA_COMMIT}"
 		git -C $srcfolder checkout -q FETCH_HEAD
 	fi
+	wait $_ndk || { echo "no NDK"; exit 1; }
 }
 
 build_lib_for_android(){
@@ -161,6 +160,7 @@ EOF
 		--reconfigure
 
 	echo "Compiling build files..."
+	ninja -k 0 -C build-android-aarch64
 	ninja -C build-android-aarch64 install
 	# The apps look for a driver file by this name.
 	cp /tmp/turnip-$1/lib/libvulkan_chromavk.so /tmp/turnip-$1/lib/libvulkan_freedreno.so
