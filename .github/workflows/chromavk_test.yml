@@ -1,0 +1,48 @@
+name: Build ChromaVK for Android (test)
+
+# ChromaVK (Project-ChromaOS/Mesa-Chromaos, GPL-3.0-or-later, code002-2) as it is, built for Android's
+# kgsl. Only what the compiler needs is changed (patches/chromavk). Artifact only, no release.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [test/chromavk-android]
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      MESA_COMMIT: 5c16a82150bb10f1de8d4266def4139d5d646056
+      BUILD_VERSION: ${{ github.run_number }}
+      META_NAME: "ChromaVK test 5c16a821 (Android)"
+      META_DESC: "ChromaVK from Project-ChromaOS/Mesa-Chromaos 5c16a821 (GPL-3.0-or-later), built for Android kgsl. Test only."
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          { grep -rl packages.microsoft.com /etc/apt/sources.list.d/ 2>/dev/null || true; } | xargs -r sudo rm -f
+          sudo apt-get update || { sleep 15; sudo apt-get update; }
+          sudo apt-get install -y ninja-build patchelf unzip flex bison git perl python3-pip glslang-tools ccache curl zip patch
+          pip3 install --break-system-packages meson==1.12.1 mako pyyaml packaging
+      - name: Build
+        run: bash -eo pipefail build_chromavk.sh 2>&1 | tee build.log
+      - name: Errors
+        if: failure()
+        run: grep -nE 'error:|ERROR|FAILED' build.log | head -80
+      - name: Check
+        run: |
+          cd turnip_workdir; Z=$(ls mesa-turnip-*.zip); D=$(mktemp -d); unzip -q "$Z" -d "$D"; cat "$D/meta.json"
+          N=android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/bin
+          $N/llvm-readelf -d "$D/libvulkan_freedreno.so" | grep -E 'NEEDED|SONAME'
+          $N/llvm-nm -D --undefined-only "$D/libvulkan_freedreno.so" | head -400 | awk '{print $2}' | tr '\n' ' '
+          strings "$D/libvulkan_freedreno.so" | grep -E 'ChromaVK RT Stack|Adreno \(TM\) 830' | head
+          mv "$Z" "ChromaVK-android-test-5c16a821.zip"; sha256sum ChromaVK-*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chromavk-android
+          path: turnip_workdir/ChromaVK-*.zip
+          retention-days: 14
