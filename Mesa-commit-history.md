@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20270101-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20270101-r2) | 2027-01-01 | [`d302416`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/d30241669c54e56c78c8981bd147c438da8938f0) | nir/opt_algebraic: create shfr with ishr+bitfield_select | Vulkan 1.4.370 |
 | [v27.0.0-20270101](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20270101) | 2026-12-31 | [`c6a080d`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/c6a080ddd9ec2ab096cc7ead97fe4dca7eb892e6) | jay: Fix jay_is_null() for collect defs | Vulkan 1.4.370 |
 | [v27.0.0-20261231-r5](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261231-r5) | 2026-12-31 | [`388fffb`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/388fffb96de1abc452a656fc4dea4d5733f412ff) | anv: Advertise VK_KHR_shader_abort | Vulkan 1.4.370 |
 | [v27.0.0-20261231-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261231-r4) | 2026-12-31 | [`44945d7`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/44945d704522ab12da29e6ab039c437337e2ee10) | aco: allow MI100 | Vulkan 1.4.370 |
