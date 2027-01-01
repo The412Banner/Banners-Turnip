@@ -1,0 +1,32 @@
+diff --git a/src/freedreno/vulkan/tu_pipeline_rt.cc b/src/freedreno/vulkan/tu_pipeline_rt.cc
+index d97a28d..fa1c390 100644
+--- a/src/freedreno/vulkan/tu_pipeline_rt.cc
++++ b/src/freedreno/vulkan/tu_pipeline_rt.cc
+@@ -2203,7 +2203,11 @@ tu_compile_monolithic_rt_shader(struct tu_device *dev,
+    VkResult res = tu_shader_create(
+       dev, &shader, cs, &comp_key, &comp_info, &ir3_key,
+       pipe_key, BLAKE3_KEY_LEN + 1, layout, executable_info);
++#ifdef __ANDROID__
++   mallopt(M_PURGE, 0);
++#else
+    malloc_trim(0);
++#endif
+    simple_mtx_unlock(&tu_rt_compile_mtx);
+    if (res != VK_SUCCESS)
+       return res;
+diff --git a/src/freedreno/vulkan/tu_prism.cc b/src/freedreno/vulkan/tu_prism.cc
+index 938f798..c5b48af 100644
+--- a/src/freedreno/vulkan/tu_prism.cc
++++ b/src/freedreno/vulkan/tu_prism.cc
+@@ -17,6 +17,11 @@
+ 
+ #include "tu_prism.h"
+ 
++#ifdef __ANDROID__
++#include <stdlib.h>
++#define program_invocation_short_name getprogname()
++#endif
++
+ #include <errno.h>
+ #include <math.h>
+ #include <stdio.h>
