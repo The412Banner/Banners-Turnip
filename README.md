@@ -134,12 +134,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.370 |
-| **Commit** | [`d302416`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/d30241669c54e56c78c8981bd147c438da8938f0) |
+| **Commit** | [`156afc3`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/156afc3340ca7faa0095f5b5394da19e277cf9aa) |
 | **Commit date** | 2027-01-01 |
-| **Commit title** | nir/opt_algebraic: create shfr with ishr+bitfield_select |
+| **Commit title** | rusticl: clamp printf buffer length |
 | **Build date** | 20270101 |
 | **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
-| **Release** | [v27.0.0-20270101-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20270101-r2) |
+| **Release** | [v27.0.0-20270101-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20270101-r3) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -149,6 +149,7 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20270101-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20270101-r3) | 2027-01-01 | [`156afc3`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/156afc3340ca7faa0095f5b5394da19e277cf9aa) | rusticl: clamp printf buffer length | Vulkan 1.4.370 |
 | [v27.0.0-20270101-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20270101-r2) | 2027-01-01 | [`d302416`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/d30241669c54e56c78c8981bd147c438da8938f0) | nir/opt_algebraic: create shfr with ishr+bitfield_select | Vulkan 1.4.370 |
 | [v27.0.0-20270101](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20270101) | 2027-01-01 | [`c6a080d`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/c6a080ddd9ec2ab096cc7ead97fe4dca7eb892e6) | jay: Fix jay_is_null() for collect defs | Vulkan 1.4.370 |
 | [v27.0.0-20261231-r5](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261231-r5) | 2026-12-31 | [`388fffb`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/388fffb96de1abc452a656fc4dea4d5733f412ff) | anv: Advertise VK_KHR_shader_abort | Vulkan 1.4.370 |
