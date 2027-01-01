@@ -46,6 +46,8 @@ fi
 
 # Every driver: Mesa MR 46551 (A8xx VPC cache group typos from d6007622); see the script.
 python3 "$here/mr46551_vpc_typos.py" || { echo "[common] mr46551_vpc_typos.py failed" >&2; exit 1; }
+# Every driver: F1 2020 was ended for a compute shader that fits; see the script.
+python3 "$here/barrier_waves_late.py" || { echo "[common] barrier_waves_late.py failed" >&2; exit 1; }
 
 # Assert the tree rather than trust the patches.
 # kgsl_syncobj_merge: Mesa carries the fix since 1da50a1b (MR 44838, 2026-10-08), which rewrote the
