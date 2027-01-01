@@ -319,6 +319,11 @@ def main():
         "- **No crash when a frame waits on two kinds of sync at once** (Cemu crashed on its first frame; RPCS3 and "
         "Dolphin checked too). First fixed in DroidDeck's driver; fixed in Mesa by Danylo Piliaiev (`1da50a1b`, "
         f"{mr}). See " + link("patches/common/SOURCE") + ".",
+        "- **F1 2020 starts** (" + link("patches/common/barrier_waves_late.py") + ", found here, not in Mesa yet): the "
+        "driver asked too early, with a rough count, whether a big compute shader fits the chip, said no and ended the "
+        "game (\"impossible to have enough concurrent waves\"). It is asked when the count is known now: 4 instead of "
+        "34, and 32 fit. Tested with F1 2020 on an Adreno 830, and with a compute test of the same kind on an "
+        "Adreno 830 and 750. Other games that ended with this message should start, too.",
         "- **Game entries** (" + link("patches/common/apply_common.sh") + ", not in Mesa yet): MIO: Memories in Orbit "
         "and UNCHARTED: Legacy of Thieves Collection turn on `tu_enable_ssbo_emulation` on Adreno 7xx, so their large "
         "storage buffers work ([MIO report](" + REPO_BLOB.format(repo=a.repo, ref=a.ref, path="docs/MIO_A7XX_SSBO_LIMIT.md")
