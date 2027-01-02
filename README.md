@@ -134,12 +134,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.370 |
-| **Commit** | [`0a72b89`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/0a72b89a4fdcd5b4f70ecc698ba5651e66745d6a) |
+| **Commit** | [`77df343`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/77df343f3ba82fcf36f9651a8eae4f40e43b6a2d) |
 | **Commit date** | 2027-01-02 |
-| **Commit title** | util/u_cpu_detect: store L3_affinity_masks in static .bss storage |
+| **Commit title** | radeonsi: free the binary of a shader part that failed to compile |
 | **Build date** | 20270102 |
 | **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
-| **Release** | [v27.0.0-20270102-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20270102-r3) |
+| **Release** | [v27.0.0-20270102-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20270102-r4) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -149,6 +149,7 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20270102-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20270102-r4) | 2027-01-02 | [`77df343`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/77df343f3ba82fcf36f9651a8eae4f40e43b6a2d) | radeonsi: free the binary of a shader part that failed to compile | Vulkan 1.4.370 |
 | [v27.0.0-20270102-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20270102-r3) | 2027-01-02 | [`0a72b89`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/0a72b89a4fdcd5b4f70ecc698ba5651e66745d6a) | util/u_cpu_detect: store L3_affinity_masks in static .bss storage | Vulkan 1.4.370 |
 | [v27.0.0-20270102](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20270102) | 2027-01-02 | [`ddc46a8`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/ddc46a8b423fd2f2ebbbf5d09cabe2009db317e1) | gallium: fix integer overflow in util_resource_copy_region | Vulkan 1.4.370 |
 | [v27.0.0-20270101-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20270101-r4) | 2027-01-01 | [`156afc3`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/156afc3340ca7faa0095f5b5394da19e277cf9aa) | rusticl: clamp printf buffer length | Vulkan 1.4.370 |
