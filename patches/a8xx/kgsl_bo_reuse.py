@@ -15,6 +15,10 @@ request of about their size, oldest first. DEATHLOOP makes and drops about 400 o
 this also saves that many round trips to the kernel. The memory of the application is not touched.
 What waits is limited to 1/32 of the RAM (128 to 512 MB); above that the oldest really goes.
 
+The tu_bo of a kept buffer is cleared while the list is locked. Until 2027-01-02 that came after
+the lock: another thread could already have the buffer again, lost its address, and recorded a jump
+to address 0 (GTA V Enhanced on an Adreno 850, "CP opcode error, opcode 0", twice in the same scene).
+
 TU_BO_REUSE=0 switches it off. TU_BO_REUSE_LOG=1 writes what it does to stderr.
 All or nothing: if Mesa moved, the tree is left as it was (GitHub warning). Run after 0005.
 """
@@ -188,9 +192,9 @@ kgsl_reuse_take(int fd, uint64_t size, uint64_t flags, struct kgsl_reuse_entry *
    return found;
 }
 
-/* Keeps a finished buffer. False: it has to be freed as usual. */
+/* Keeps a finished buffer and clears its tu_bo. False: it has to be freed as usual. */
 static bool
-kgsl_reuse_put(int fd, const struct tu_bo *bo)
+kgsl_reuse_put(struct tu_device *dev, int fd, struct tu_bo *bo)
 {
    if (!bo->reusable || bo->shared_fd != -1 || bo->never_unmap ||
        bo->size > KGSL_REUSE_MAX_BO_SIZE)
@@ -199,6 +203,8 @@ kgsl_reuse_put(int fd, const struct tu_bo *bo)
    struct kgsl_reuse_entry gone[8];
    unsigned n_gone = 0;
    bool keep = false, unmap = false;
+   void *const map = bo->map;
+   const uint64_t map_size = bo->size;
 
    simple_mtx_lock(&kgsl_reuse.mtx);
    kgsl_reuse_prepare();
@@ -247,12 +253,18 @@ kgsl_reuse_put(int fd, const struct tu_bo *bo)
                     (unsigned long long) kgsl_reuse.freed, kgsl_reuse.count,
                     (unsigned long long) (kgsl_reuse.bytes >> 20),
                     (unsigned long long) (kgsl_reuse.max_bytes >> 20));
+
+         /* The next owner has the same handle and so the same tu_bo, and may
+          * take it as soon as the lock is gone: clear it before that.
+          */
+         TU_RMV(bo_destroy, dev, bo);
+         memset(bo, 0, sizeof(*bo));
       }
    }
    simple_mtx_unlock(&kgsl_reuse.mtx);
 
    if (unmap)
-      munmap(bo->map, bo->size);
+      munmap(map, map_size);
    for (unsigned i = 0; i < n_gone; i++)
       kgsl_reuse_release(&gone[i]);
    return keep;
@@ -348,11 +360,8 @@ c = edit(c, """   tu_debug_bos_del(dev, bo);
 """, """   tu_debug_bos_del(dev, bo);
    tu_dump_bo_del(dev, bo);
 
-   if (kgsl_reuse_put(dev->physical_device->local_fd, bo)) {
-      TU_RMV(bo_destroy, dev, bo);
-      memset(bo, 0, sizeof(*bo));
+   if (kgsl_reuse_put(dev, dev->physical_device->local_fd, bo))
       return;
-   }
 """, "free")
 
 c = edit(c, """kgsl_device_finish(struct tu_device *dev)
