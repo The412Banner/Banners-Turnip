@@ -370,7 +370,8 @@ def main():
         "and the Droid-Deck/Drivers A850 shader fixes (*DeadmanDog*, Droid-Deck/Drivers#42; *maxjivi05*, "
         "Droid-Deck/Drivers#49). Mesa has no A850 entry yet, so before this the A8xx driver did not know the A850.",
         "patches/a8xx/kgsl_bo_reuse.py": ": the driver's own small buffers are used again instead of freed; DirectX 12 "
-        "games such as DEATHLOOP stopped with a chip hang within minutes (Mesa issue 16460).",
+        "games such as DEATHLOOP stopped with a chip hang within minutes (Mesa issue 16460). Since 2027-01-02 a buffer "
+        "in use can no longer lose its address to another thread; GTA V Enhanced stopped in its first mission.",
         "patches/one/malu.py": ": the Adreno 850 matrix unit, `VK_KHR_cooperative_matrix` (Banners-Turnip, as in "
         "Banners-AIO; see " + link("docs/A850_MATRIX_UNIT.md") + "). Only on the A850; for GPU AI work, games do not use it.",
     }
@@ -445,7 +446,8 @@ def main():
         "Nvidia chips (Halo Infinite marked the wrong points for its reflections and glowed). The change is "
         "*DroidDeck*'s for the A850, now for every A8xx.",
         "- **A8xx, small buffers of the driver are used again** (" + link("patches/a8xx/kgsl_bo_reuse.py") + "): DirectX 12 "
-        "games such as DEATHLOOP stopped with a chip hang within minutes (Mesa issue 16460).",
+        "games such as DEATHLOOP stopped with a chip hang within minutes (Mesa issue 16460). Since 2027-01-02 a buffer "
+        "in use can no longer lose its address to another thread; GTA V Enhanced stopped in its first mission.",
         "- **Shaders stay valid** when a new driver makes them the same way (" + link(".github/scripts/shader_id.py") + "), so "
         "games need not build them again after every update.",
         "- **Linux zip only:** generated commands (Mesa MR 46204, *Danil*) for Halo Infinite, see " + link("patches/dgc/SOURCE") + ".",
