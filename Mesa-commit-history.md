@@ -5,6 +5,7 @@ A complete log of every Banners-Turnip release — newest first. Each entry link
 <!-- BUILDS_TABLE_START -->
 | Tag | Date | Mesa Commit | Commit Title | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20270102-r2](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20270102-r2) | 2027-01-02 | [`0a72b89`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/0a72b89a4fdcd5b4f70ecc698ba5651e66745d6a) | util/u_cpu_detect: store L3_affinity_masks in static .bss storage | Vulkan 1.4.370 |
 | [v27.0.0-20270102](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20270102) | 2027-01-01 | [`ddc46a8`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/ddc46a8b423fd2f2ebbbf5d09cabe2009db317e1) | gallium: fix integer overflow in util_resource_copy_region | Vulkan 1.4.370 |
 | [v27.0.0-20270101-r4](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20270101-r4) | 2027-01-01 | [`156afc3`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/156afc3340ca7faa0095f5b5394da19e277cf9aa) | rusticl: clamp printf buffer length | Vulkan 1.4.370 |
 | [v27.0.0-20270101-r3](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20270101-r3) | 2027-01-01 | [`156afc3`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/156afc3340ca7faa0095f5b5394da19e277cf9aa) | rusticl: clamp printf buffer length | Vulkan 1.4.370 |
